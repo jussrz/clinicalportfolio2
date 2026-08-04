@@ -105,7 +105,7 @@ function DesktopNav() {
           <DropdownLink key={l.to} to={l.to} icon={l.icon}>{l.label}</DropdownLink>
         ))}
       </NavDropdown>
-      <NavLink to="/individual-contribution" className={topLinkClass}>Our Team</NavLink>
+      <NavLink to="/individual-contribution" className={topLinkClass}>Individual Contribution</NavLink>
     </nav>
   )
 }
@@ -167,7 +167,7 @@ function MobileMenu({ onClose }) {
             </div>
           )}
 
-          <NavLink to="/individual-contribution" className={mobileLinkClass}><Icon name="users" />Our Team</NavLink>
+          <NavLink to="/individual-contribution" className={mobileLinkClass}><Icon name="users" />Individual Contribution</NavLink>
         </nav>
         <div className="px-4 py-4 border-t border-ink-200">
           <Link to="/studio" className="flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-brand-700">

@@ -23,3 +23,24 @@ export const GROUP_MEMBERS = [
   'Pipikan',
   'Racines',
 ]
+
+// Full names as listed on the rotation roster, keyed by surname (matches
+// GROUP_MEMBERS) — used to label roster dropdowns and pre-fill per-student
+// forms instead of retyping a name that's already known.
+export const GROUP_MEMBER_FULL_NAMES = {
+  Magallanes: 'MAGALLANES, Kayela Mae S.',
+  Mamaton: 'MAMATON, Nashreen Jehan O.',
+  Maniri: 'MANIRI, Sittie Alyanie A.',
+  Manuel: 'MANUEL, Melric Christian G.',
+  Millanes: 'MILLANES, Charlie T.',
+  Murray: 'MURRAY, Sittie Hurr A.',
+  Panares: 'PAÑARES, Reycel May F.',
+  Paraguya: 'PARAGUYA, Dianne B.',
+  Petingco: 'PETINGCO, Christian Dale D.',
+  Pipikan: 'PIPIKAN, Jameel-hasheem A.',
+  Racines: 'RACINES, Jovilou M.',
+}
+
+export function studentFullName(surname) {
+  return GROUP_MEMBER_FULL_NAMES[surname] ?? surname
+}

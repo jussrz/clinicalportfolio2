@@ -36,7 +36,7 @@ export default function ClinicalSkills() {
     <div>
       <PageHero
         size="compact"
-        eyebrow="Clinical Skills and Clerkship Readiness"
+        eyebrow="Clinical Skills & Clerkship Readiness"
         title="Clinical Skills & Clerkship Readiness"
         description="Group synthesis of exposure to core clinical skills across the rotation."
         actions={<PageActions editing={editing} onEdit={start} onExport={handleExport} exporting={exporting} />}

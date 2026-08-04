@@ -12,8 +12,13 @@ const IMAGE_MIN_H = {
 /** Right-hand pane of the split (image) hero. `gallery` (2–3 photos) renders
  * a small mosaic instead of one full-bleed banner — used on Home so the
  * page opens on a collage rather than a single stock photo. Falls back to a
- * single `image` for pages (department banners) that only have one photo. */
-function HeroImagePane({ image, gallery, minH }) {
+ * single `image` for pages (department banners) that only have one photo.
+ * `imagePosition` (CSS object-position, e.g. '50% 30%') lets a caller with a
+ * portrait photo (a face) bias the crop upward instead of the default dead
+ * center — this banner is much wider than tall, so a portrait source image
+ * gets a large vertical crop and centering on the torso instead of the face
+ * is the common failure mode. */
+function HeroImagePane({ image, gallery, minH, imagePosition }) {
   if (gallery && gallery.length >= 2) {
     const [first, second, third] = gallery
     return (
@@ -38,7 +43,14 @@ function HeroImagePane({ image, gallery, minH }) {
   }
   return (
     <div className={`relative ${minH}`}>
-      <img src={image} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+      <img
+        src={image}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        className="absolute inset-0 w-full h-full object-cover"
+        style={imagePosition ? { objectPosition: imagePosition } : undefined}
+      />
     </div>
   )
 }
@@ -51,16 +63,20 @@ function HeroImagePane({ image, gallery, minH }) {
  * - no image → a light "masthead" band: a paper-toned surface with a
  *   left accent rule, used on data/reflection pages.
  *
- * `actions` only applies to the no-image shape (the only callers that pass
- * it — see CaseStudyDetail — don't also pass an image).
+ * `actions` (Studio's edit pencil / export button) renders top-right of the
+ * text pane in both shapes — department pages in Studio pass both `image`
+ * and `actions` together (see DepartmentPage.jsx). `imageMinH` / `imagePosition`
+ * let a caller override the banner's height and crop focal point — see
+ * HeroImagePane above for why a portrait photo needs that.
  */
-export default function PageHero({ eyebrow, title, description, image, gallery, actions, children, size = 'default' }) {
+export default function PageHero({ eyebrow, title, description, image, gallery, imageMinH, imagePosition, actions, children, size = 'default' }) {
   const textPad = TEXT_PAD[size]
   const hasImage = Boolean(image || gallery)
 
   if (hasImage) {
     return (
       <div className="relative rounded-2xl border border-ink-200 bg-white overflow-hidden mb-6 shadow-sm shadow-ink-900/5">
+        {actions && <div className="absolute top-4 right-4 z-10 flex gap-2">{actions}</div>}
         <div className="grid lg:grid-cols-[1.15fr_1fr]">
           <div className={`${textPad} flex flex-col justify-center`}>
             {eyebrow && (
@@ -79,7 +95,7 @@ export default function PageHero({ eyebrow, title, description, image, gallery, 
             )}
             {children}
           </div>
-          <HeroImagePane image={image} gallery={gallery} minH={IMAGE_MIN_H[size]} />
+          <HeroImagePane image={image} gallery={gallery} minH={imageMinH || IMAGE_MIN_H[size]} imagePosition={imagePosition} />
         </div>
       </div>
     )

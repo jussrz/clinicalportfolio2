@@ -2,16 +2,18 @@ import { Link } from 'react-router-dom'
 import Reveal from './Reveal'
 import { Icon } from './Icon'
 
-/** Department card used on Home and Rotation Overview: a bordered white
- * tile with a photo strip up top (not a full-bleed image with text
- * overlaid on it), an index badge, and an explicit "View department" link.
- * `excerpt` lets Rotation Overview show a department's own objective text
- * in place of the generic blurb from src/data/departments.js. */
-export default function DepartmentTile({ dept, index, delay = 0, excerpt }) {
+/** Department card used on Home and Rotation Overview (both the public
+ * showcase and Studio's editor): a bordered white tile with a photo strip
+ * up top (not a full-bleed image with text overlaid on it), an index
+ * badge, and an explicit "View department" link. `excerpt` lets Rotation
+ * Overview show a department's own objective text in place of the generic
+ * blurb from src/data/departments.js. `basePath` switches the link between
+ * the public route and Studio's `/studio`-prefixed one. */
+export default function DepartmentTile({ dept, index, delay = 0, excerpt, basePath = '/departments' }) {
   return (
     <Reveal delay={delay} className="h-full">
       <Link
-        to={`/departments/${dept.slug}`}
+        to={`${basePath}/${dept.slug}`}
         className="group flex flex-col h-full rounded-2xl border border-ink-200 bg-white overflow-hidden card-shadow-hover"
       >
         <div className="relative h-32 shrink-0 overflow-hidden">

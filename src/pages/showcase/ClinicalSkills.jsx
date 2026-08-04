@@ -17,7 +17,7 @@ export default function ClinicalSkills() {
     <div>
       <PageHero
         eyebrow="Clinical Skills & Readiness"
-        title="Clinical Skills & Clerkship Readiness"
+        title="Clinical Skills & Readiness"
         description="How our clinical skills developed across the rotation, and what we still need to practice."
       />
 

@@ -1,4 +1,4 @@
--- Clinical Portfolio (Group 5) — relational schema.
+-- Clinical Portfolio (Group 4) — relational schema.
 -- Run this once in the Supabase project's SQL Editor.
 -- Replaces the earlier single-JSONB-blob approach (portfolio_data) with real
 -- per-entity tables so pages can do normal Supabase client CRUD.
@@ -143,9 +143,63 @@ alter table case_reflections add column if not exists group_improvements text no
 create table if not exists individual_contributions (
   id uuid primary key default gen_random_uuid(),
   student_name text,
-  contribution_summary text,
   created_at timestamptz not null default now()
 );
+
+-- The free-text summary is replaced by an auto-derived case list (read live
+-- off case_log_entries, see src/lib/useIndividualCases.js) plus a structured
+-- Student Reflection form backed by the columns below.
+alter table individual_contributions drop column if exists contribution_summary;
+alter table individual_contributions add column if not exists year_level_section text not null default '';
+alter table individual_contributions add column if not exists common_cases text not null default '';
+alter table individual_contributions add column if not exists skills_observed text not null default '';
+alter table individual_contributions add column if not exists lesson_learned text not null default '';
+alter table individual_contributions add column if not exists area_to_improve text not null default '';
+
+-- ---------------------------------------------------------------------
+-- member_photos — keyed by member surname (matches src/data/group.js's
+-- GROUP_MEMBERS roster). One row per member who has set a photo; members
+-- without a row yet just show initials on the Members page. Upserted by
+-- member_name, same keyed-upsert shape as department_notes below.
+-- ---------------------------------------------------------------------
+create table if not exists member_photos (
+  id uuid primary key default gen_random_uuid(),
+  member_name text not null unique,
+  photo_url text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists trg_member_photos_updated_at on member_photos;
+create trigger trg_member_photos_updated_at
+  before update on member_photos
+  for each row execute function set_updated_at();
+
+-- ---------------------------------------------------------------------
+-- Storage: member-photos bucket backing the Members page's photo upload
+-- (src/pages/Members.jsx uploads a file here and stores the resulting
+-- public URL in member_photos.photo_url). Public bucket so <img src> can
+-- read it directly; open anon write policies match the same "small trusted
+-- group, no auth" posture as the table RLS policies above.
+-- ---------------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('member-photos', 'member-photos', true)
+on conflict (id) do nothing;
+
+drop policy if exists "member-photos anon select" on storage.objects;
+create policy "member-photos anon select" on storage.objects
+  for select using (bucket_id = 'member-photos');
+
+drop policy if exists "member-photos anon insert" on storage.objects;
+create policy "member-photos anon insert" on storage.objects
+  for insert with check (bucket_id = 'member-photos');
+
+drop policy if exists "member-photos anon update" on storage.objects;
+create policy "member-photos anon update" on storage.objects
+  for update using (bucket_id = 'member-photos') with check (bucket_id = 'member-photos');
+
+drop policy if exists "member-photos anon delete" on storage.objects;
+create policy "member-photos anon delete" on storage.objects
+  for delete using (bucket_id = 'member-photos');
 
 -- ---------------------------------------------------------------------
 -- department_notes — keyed by department + section, one row per section.
@@ -282,9 +336,9 @@ declare
 begin
   foreach t in array array[
     'group_metadata', 'case_log_entries', 'case_reflections',
-    'individual_contributions', 'department_notes', 'case_presentation',
-    'clinical_skills', 'feedback_action_plan', 'group_reflections',
-    'rotation_overview'
+    'individual_contributions', 'member_photos', 'department_notes',
+    'case_presentation', 'clinical_skills', 'feedback_action_plan',
+    'group_reflections', 'rotation_overview'
   ]
   loop
     execute format('alter table %I enable row level security', t);
@@ -308,6 +362,7 @@ end $$;
 alter table case_log_entries replica identity full;
 alter table case_reflections replica identity full;
 alter table individual_contributions replica identity full;
+alter table member_photos replica identity full;
 alter table department_notes replica identity full;
 alter table group_metadata replica identity full;
 
@@ -320,7 +375,7 @@ declare
 begin
   foreach t in array array[
     'case_log_entries', 'case_reflections', 'individual_contributions',
-    'department_notes', 'group_metadata'
+    'member_photos', 'department_notes', 'group_metadata'
   ]
   loop
     if not exists (
