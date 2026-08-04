@@ -111,6 +111,69 @@ function DesktopNav() {
   )
 }
 
+/** Collapses the "who's editing" identity strip (avatar, full name, Exit)
+ * plus the "View Public" link into one avatar button + dropdown — those
+ * five separate pieces were competing with the nav links for space on the
+ * same row and wrapping the header at in-between widths. Click-based (not
+ * hover, unlike NavDropdown) since it sits right next to the identity photo
+ * and a stray mouseover shouldn't pop it open. */
+function UserMenu({ member, photoUrl, onLogout }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const location = useLocation()
+
+  useEffect(() => setOpen(false), [location.pathname])
+
+  useEffect(() => {
+    if (!open) return
+    function handleClickOutside(e) {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [open])
+
+  return (
+    <div className="relative hidden sm:block" ref={rootRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label="Account menu"
+        className="flex items-center gap-1 rounded-full py-1 pl-1 pr-1.5 hover:bg-ink-100 transition-colors"
+      >
+        <span className="w-7 h-7 rounded-full overflow-hidden grid place-items-center bg-brand-100 text-brand-700 text-xs font-semibold shrink-0">
+          {photoUrl ? <img src={photoUrl} alt="" className="w-full h-full object-cover" /> : member?.[0]?.toUpperCase()}
+        </span>
+        <Icon name="chevron" className={`w-3.5 h-3.5 text-ink-400 transition-transform ${open ? 'rotate-90' : ''}`} />
+      </button>
+      {open && (
+        <div className="dropdown-panel absolute right-0 top-full pt-2 z-40">
+          <div className="w-60 rounded-xl border border-ink-200 bg-white shadow-xl shadow-ink-900/10 p-2">
+            <div className="px-3 py-2 mb-1 border-b border-ink-100">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-ink-400">Editing as</p>
+              <p className="text-sm font-semibold text-ink-900 truncate">{studentFullName(member)}</p>
+            </div>
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-600 hover:bg-ink-50 hover:text-ink-900 transition-colors"
+            >
+              <Icon name="arrowRight" className="w-4 h-4 shrink-0 opacity-70" /> View Public Portfolio
+            </Link>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-left text-ink-600 hover:bg-ink-50 hover:text-ink-900 transition-colors"
+            >
+              <Icon name="close" className="w-4 h-4 shrink-0 opacity-70" /> Exit Edit Mode
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 const mobileLinkClass = ({ isActive }) =>
   `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors ${
     isActive ? 'bg-brand-50 text-brand-800' : 'text-ink-700 hover:bg-ink-50'
@@ -261,32 +324,18 @@ export default function Layout() {
     <div className="min-h-screen flex flex-col">
       <header className="site-nav no-print sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-          <Link to="/studio" className="flex items-center gap-2.5 min-w-0">
+          <Link to="/studio" className="flex items-center gap-2.5 min-w-0 shrink-0">
             <LogoMark />
             <div className="leading-tight min-w-0">
-              <p className="font-display font-semibold text-[15px] text-ink-900">Clinical Portfolio</p>
+              <p className="font-display font-semibold text-[15px] text-ink-900 whitespace-nowrap">Clinical Portfolio</p>
               <p className="text-[11px] text-ink-400 truncate max-w-[10rem]">{GROUP_NAME} · Edit Mode</p>
             </div>
           </Link>
 
           <DesktopNav />
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden sm:flex items-center gap-2 text-xs text-ink-500">
-              <span className="w-6 h-6 rounded-full overflow-hidden grid place-items-center bg-brand-100 text-brand-700 font-semibold">
-                {photoUrl ? <img src={photoUrl} alt="" className="w-full h-full object-cover" /> : member?.[0]?.toUpperCase()}
-              </span>
-              Editing as <span className="font-semibold text-ink-800">{studentFullName(member)}</span>
-              <button type="button" onClick={logout} className="ml-1 font-medium text-ink-400 hover:text-brand-700 transition-colors">
-                Exit
-              </button>
-            </div>
-            <Link
-              to="/"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-ink-200 px-3 py-1.5 text-xs font-medium text-ink-600 hover:border-brand-300 hover:text-brand-700 transition-colors"
-            >
-              <Icon name="arrowRight" className="w-3.5 h-3.5" /> View Public
-            </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <UserMenu member={member} photoUrl={photoUrl} onLogout={logout} />
             <button
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
