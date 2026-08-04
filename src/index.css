@@ -2,7 +2,7 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-display: "Source Serif 4", ui-serif, Georgia, "Times New Roman", serif;
+  --font-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
 
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
@@ -16,6 +16,20 @@
   --color-brand-900: #312e81;
   --color-brand-950: #1e1b4b;
 
+  /* Warm rust/clay accent — the editorial "second color" used sparingly
+     (index numerals, pull-quote marks, active nav underline) against the
+     cool indigo brand color, so the palette reads as a deliberate pairing
+     rather than one hue turned into everything. */
+  --color-accent-50: #fff7ed;
+  --color-accent-100: #ffedd5;
+  --color-accent-200: #fed7aa;
+  --color-accent-300: #fdba74;
+  --color-accent-400: #fb923c;
+  --color-accent-500: #f97316;
+  --color-accent-600: #ea580c;
+  --color-accent-700: #c2410c;
+  --color-accent-800: #9a3412;
+
   --color-ink-50: #f8fafc;
   --color-ink-100: #f1f5f9;
   --color-ink-200: #e2e8f0;
@@ -26,6 +40,11 @@
   --color-ink-700: #334155;
   --color-ink-800: #1e293b;
   --color-ink-900: #0f172a;
+
+  /* Warm paper base for the editorial background — off-white, not the cool
+     slate/brand-tinted white every other fork of this template uses. */
+  --color-paper-50: #fdfbf7;
+  --color-paper-100: #f7f2e9;
 }
 
 html {
@@ -36,10 +55,11 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   color: var(--color-ink-800);
-  background-color: var(--color-brand-50);
+  background-color: var(--color-paper-50);
   background-image:
-    radial-gradient(ellipse 900px 500px at 8% -10%, color-mix(in srgb, var(--color-brand-500) 10%, transparent), transparent 60%),
-    radial-gradient(ellipse 700px 500px at 100% 0%, color-mix(in srgb, var(--color-brand-500) 7%, transparent), transparent 55%);
+    radial-gradient(circle, color-mix(in srgb, var(--color-ink-900) 6%, transparent) 1px, transparent 1px),
+    radial-gradient(ellipse 800px 420px at 92% 0%, color-mix(in srgb, var(--color-accent-500) 6%, transparent), transparent 60%);
+  background-size: 22px 22px, 100% 100%;
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
 }
@@ -200,6 +220,61 @@ body {
   border-radius: 3px;
 }
 
+/* Public site top nav (PortfolioLayout) --------------------------------- */
+
+.site-nav {
+  background-color: color-mix(in srgb, var(--color-paper-50) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-ink-200);
+}
+
+.nav-underline {
+  position: relative;
+}
+.nav-underline::after {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: -3px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--color-accent-600);
+  transform: scaleX(0);
+  transition: transform 0.15s ease;
+}
+.nav-underline.active::after,
+.nav-underline:hover::after {
+  transform: scaleX(1);
+}
+
+.dropdown-panel {
+  animation: dropdown-in 0.14s ease;
+  transform-origin: top;
+}
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.96) translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1) translateY(0);
+  }
+}
+
+/* Editorial pull-quote (Rotation Overview "Group Learning Goals"). */
+.pull-quote::before {
+  content: '\201C';
+  display: block;
+  font-family: var(--font-display);
+  font-size: 4.5rem;
+  line-height: 1;
+  color: var(--color-accent-400);
+  margin-bottom: -0.75rem;
+}
+
 @media print {
   html {
     -webkit-print-color-adjust: exact;
@@ -210,8 +285,5 @@ body {
   }
   main {
     margin-left: 0 !important;
-  }
-  .page-hero-tall {
-    min-height: auto !important;
   }
 }

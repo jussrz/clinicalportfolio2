@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import PageHero from '../../components/PageHero'
+import DepartmentTile from '../../components/DepartmentTile'
 import Reveal from '../../components/Reveal'
 import { Modal } from '../../components/ui'
 import { Icon } from '../../components/Icon'
@@ -104,29 +104,7 @@ export default function RotationOverview() {
             {departments.map((d, i) => {
               const value = record[deptColumn(d.slug)]
               if (!value) return null
-              return (
-                <Reveal key={d.slug} delay={i * 60}>
-                  <Link
-                    to={`/departments/${d.slug}`}
-                    className="group flex flex-col h-full rounded-2xl overflow-hidden border border-ink-200/70 bg-white card-shadow card-shadow-hover"
-                  >
-                    <div className="relative h-28 shrink-0 overflow-hidden">
-                      <img
-                        src={d.image}
-                        alt=""
-                        aria-hidden="true"
-                        loading="lazy"
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.05]"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-brand-950/75 via-brand-950/10 to-transparent" />
-                      <p className="absolute bottom-2 left-3 font-display text-sm font-semibold text-white">{d.name}</p>
-                    </div>
-                    <div className="p-4 flex-1">
-                      <p className="text-sm text-ink-600 leading-relaxed line-clamp-4">{value}</p>
-                    </div>
-                  </Link>
-                </Reveal>
-              )
+              return <DepartmentTile key={d.slug} dept={d} index={i} delay={i * 60} excerpt={value} />
             })}
           </div>
         </Reveal>
@@ -134,11 +112,13 @@ export default function RotationOverview() {
 
       {record.learning_goals && (
         <Reveal>
-          <div className="relative overflow-hidden rounded-2xl px-6 py-10 sm:px-14 sm:py-16 text-center bg-gradient-to-br from-brand-800 via-brand-900 to-brand-950">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand-200 mb-4">Group Learning Goals</p>
-            <p className="max-w-2xl mx-auto font-display italic text-xl sm:text-2xl leading-relaxed text-white">
-              “{record.learning_goals}”
-            </p>
+          <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-white px-6 py-10 sm:px-16 sm:py-14">
+            <p className="text-xs font-semibold uppercase tracking-widest text-accent-700 mb-2 text-center">Group Learning Goals</p>
+            <div className="max-w-2xl mx-auto text-center">
+              <p className="pull-quote font-display italic text-xl sm:text-2xl leading-relaxed text-ink-800">
+                {record.learning_goals}
+              </p>
+            </div>
           </div>
         </Reveal>
       )}
