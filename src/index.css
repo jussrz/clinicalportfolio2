@@ -4,28 +4,28 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-display: "Source Serif 4", ui-serif, Georgia, "Times New Roman", serif;
 
-  --color-brand-50: #f2faf4;
-  --color-brand-100: #e0f5e5;
-  --color-brand-200: #bfe8c9;
-  --color-brand-300: #93d6a4;
-  --color-brand-400: #62bd79;
-  --color-brand-500: #3fa25a;
-  --color-brand-600: #2f8447;
-  --color-brand-700: #266a3a;
-  --color-brand-800: #20552f;
-  --color-brand-900: #1b4527;
-  --color-brand-950: #0e2a19;
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+  --color-brand-950: #1e1b4b;
 
-  --color-ink-50: #f6fbf8;
-  --color-ink-100: #eef6f2;
-  --color-ink-200: #dbebe3;
-  --color-ink-300: #c3d9ce;
-  --color-ink-400: #86aa97;
-  --color-ink-500: #5c796a;
-  --color-ink-600: #40594c;
-  --color-ink-700: #2d4639;
-  --color-ink-800: #192d22;
-  --color-ink-900: #0c2015;
+  --color-ink-50: #f8fafc;
+  --color-ink-100: #f1f5f9;
+  --color-ink-200: #e2e8f0;
+  --color-ink-300: #cbd5e1;
+  --color-ink-400: #94a3b8;
+  --color-ink-500: #64748b;
+  --color-ink-600: #475569;
+  --color-ink-700: #334155;
+  --color-ink-800: #1e293b;
+  --color-ink-900: #0f172a;
 }
 
 html {
@@ -36,10 +36,10 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   color: var(--color-ink-800);
-  background-color: #eef6f1;
+  background-color: var(--color-brand-50);
   background-image:
-    radial-gradient(ellipse 900px 500px at 8% -10%, rgba(63, 162, 90, 0.10), transparent 60%),
-    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(63, 162, 90, 0.07), transparent 55%);
+    radial-gradient(ellipse 900px 500px at 8% -10%, color-mix(in srgb, var(--color-brand-500) 10%, transparent), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 100% 0%, color-mix(in srgb, var(--color-brand-500) 7%, transparent), transparent 55%);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
 }
@@ -47,20 +47,23 @@ body {
 /* Soft, brand-tinted elevation for cards (Section component). Warmer than a
    plain gray shadow so white surfaces feel like part of the same palette. */
 .card-shadow {
-  box-shadow: 0 1px 2px rgba(20, 60, 35, 0.04), 0 8px 24px -12px rgba(20, 60, 35, 0.14);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand-900) 4%, transparent),
+    0 8px 24px -12px color-mix(in srgb, var(--color-brand-900) 14%, transparent);
 }
 
 /* Warmer, larger elevation for showcase Sections (narrative/reflection
    content), so they read as a step up from plain data-entry cards. */
 .card-shadow-lg {
-  box-shadow: 0 2px 6px rgba(20, 60, 35, 0.06), 0 28px 52px -20px rgba(20, 60, 35, 0.22);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-brand-900) 6%, transparent),
+    0 28px 52px -20px color-mix(in srgb, var(--color-brand-900) 22%, transparent);
 }
 
 .card-shadow-hover {
   transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 .card-shadow-hover:hover {
-  box-shadow: 0 4px 8px rgba(20, 60, 35, 0.05), 0 16px 32px -14px rgba(20, 60, 35, 0.18);
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--color-brand-900) 5%, transparent),
+    0 16px 32px -14px color-mix(in srgb, var(--color-brand-900) 18%, transparent);
   transform: translateY(-1px);
 }
 
