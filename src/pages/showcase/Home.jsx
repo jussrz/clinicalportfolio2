@@ -5,13 +5,13 @@ import DepartmentTile from '../../components/DepartmentTile'
 import Reveal from '../../components/Reveal'
 import { LoadState, Section } from '../../components/ui'
 import { useDepartmentNotes } from '../../lib/useDepartmentNotes'
-import { DEFAULT_INTRO_1, DEFAULT_INTRO_2, DEFAULT_PURPOSE_CLOSING, HOME_SECTION_KEYS, parsePurposeItems } from '../../data/homeContent'
+import { HOME_SECTION_KEYS, parsePurposeItems } from '../../data/homeContent'
 
 export default function Home() {
   const { values, status } = useDepartmentNotes('home', HOME_SECTION_KEYS)
-  const intro1 = values.intro_1 || DEFAULT_INTRO_1
-  const intro2 = values.intro_2 || DEFAULT_INTRO_2
-  const purposeClosing = values.purpose_closing || DEFAULT_PURPOSE_CLOSING
+  const intro1 = values.intro_1 ?? ''
+  const intro2 = values.intro_2 ?? ''
+  const purposeClosing = values.purpose_closing ?? ''
   const purposeItems = parsePurposeItems(values.purpose_items)
 
   return (
@@ -38,9 +38,9 @@ export default function Home() {
       <LoadState status={status} error="Couldn't load this page's content.">
         <div className="space-y-6 mb-10">
           <Reveal>
-            <Section variant="showcase" className="space-y-4">
-              <p className="text-[16px] leading-relaxed text-ink-700">{intro1}</p>
-              <p className="text-[16px] leading-relaxed text-ink-700">{intro2}</p>
+            <Section variant="showcase" title="About This Portfolio" className="space-y-4">
+              {intro1 && <p className="text-[16px] leading-relaxed text-ink-700">{intro1}</p>}
+              {intro2 && <p className="text-[16px] leading-relaxed text-ink-700">{intro2}</p>}
             </Section>
           </Reveal>
 
@@ -50,20 +50,22 @@ export default function Home() {
                 This online portfolio serves as a comprehensive record of our clinical education and
                 experiences during the rotation. It is designed to:
               </p>
-              <ul className="grid sm:grid-cols-2 gap-3">
-                {purposeItems.map((item, i) => (
-                  <li
-                    key={i}
-                    className="flex gap-3 rounded-xl border border-ink-100 bg-paper-100/60 p-3.5 text-sm leading-relaxed text-ink-700"
-                  >
-                    <span className="shrink-0 grid place-items-center w-6 h-6 rounded-lg bg-accent-600 text-white text-xs font-semibold">
-                      {i + 1}
-                    </span>
-                    <span className="pt-0.5">{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-[15px] leading-relaxed text-ink-700 mt-6">{purposeClosing}</p>
+              {purposeItems.length > 0 && (
+                <ul className="grid sm:grid-cols-2 gap-3">
+                  {purposeItems.map((item, i) => (
+                    <li
+                      key={i}
+                      className="flex gap-3 rounded-xl border border-ink-100 bg-paper-100/60 p-3.5 text-sm leading-relaxed text-ink-700"
+                    >
+                      <span className="shrink-0 grid place-items-center w-6 h-6 rounded-lg bg-accent-600 text-white text-xs font-semibold">
+                        {i + 1}
+                      </span>
+                      <span className="pt-0.5">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {purposeClosing && <p className="text-[15px] leading-relaxed text-ink-700 mt-6">{purposeClosing}</p>}
             </Section>
           </Reveal>
         </div>

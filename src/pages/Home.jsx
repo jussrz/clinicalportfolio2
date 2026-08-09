@@ -10,7 +10,7 @@ import Reveal from '../components/Reveal'
 import { Area, EditBar, ListField, LoadState, PageActions, Section } from '../components/ui'
 import { useDepartmentNotes } from '../lib/useDepartmentNotes'
 import { useEditableFields } from '../lib/useEditableFields'
-import { DEFAULT_INTRO_1, DEFAULT_INTRO_2, DEFAULT_PURPOSE_CLOSING, HOME_SECTION_KEYS, parsePurposeItems } from '../data/homeContent'
+import { HOME_SECTION_KEYS, parsePurposeItems } from '../data/homeContent'
 
 export default function Home() {
   const stats = useCaseStats()
@@ -18,9 +18,9 @@ export default function Home() {
   const { editing, draft, start, cancel, set, save, saving } = useEditableFields(values, setSection, flush)
   const current = editing ? draft : values
 
-  const intro1 = current.intro_1 || DEFAULT_INTRO_1
-  const intro2 = current.intro_2 || DEFAULT_INTRO_2
-  const purposeClosing = current.purpose_closing || DEFAULT_PURPOSE_CLOSING
+  const intro1 = current.intro_1 ?? ''
+  const intro2 = current.intro_2 ?? ''
+  const purposeClosing = current.purpose_closing ?? ''
   const purposeItems = parsePurposeItems(current.purpose_items)
 
   return (
@@ -64,7 +64,7 @@ export default function Home() {
       <LoadState status={status} error="Couldn't load this page's content.">
         <div className="space-y-6">
           <Reveal>
-            <Section variant="showcase" className="space-y-4">
+            <Section variant="showcase" title="About This Portfolio" className="space-y-4">
               {editing ? (
                 <div className="space-y-4">
                   <Area value={intro1} onChange={(e) => set('intro_1', e.target.value)} minRows={4} />
@@ -72,8 +72,8 @@ export default function Home() {
                 </div>
               ) : (
                 <>
-                  <p className="text-[16px] leading-relaxed text-ink-700">{intro1}</p>
-                  <p className="text-[16px] leading-relaxed text-ink-700">{intro2}</p>
+                  {intro1 && <p className="text-[16px] leading-relaxed text-ink-700">{intro1}</p>}
+                  {intro2 && <p className="text-[16px] leading-relaxed text-ink-700">{intro2}</p>}
                 </>
               )}
             </Section>
@@ -89,30 +89,37 @@ export default function Home() {
                 <ListField
                   items={purposeItems}
                   onChange={(items) => set('purpose_items', JSON.stringify(items))}
-                  placeholder="Purpose item"
                   addLabel="Add purpose"
                 />
               ) : (
-                <ul className="grid sm:grid-cols-2 gap-3">
-                  {purposeItems.map((item, i) => (
-                    <li
-                      key={i}
-                      className="flex gap-3 rounded-xl border border-ink-100 bg-paper-100/60 p-3.5 text-sm leading-relaxed text-ink-700"
-                    >
-                      <span className="shrink-0 grid place-items-center w-6 h-6 rounded-lg bg-accent-600 text-white text-xs font-semibold">
-                        {i + 1}
-                      </span>
-                      <span className="pt-0.5">{item}</span>
-                    </li>
-                  ))}
-                </ul>
+                purposeItems.length > 0 && (
+                  <ul className="grid sm:grid-cols-2 gap-3">
+                    {purposeItems.map((item, i) => (
+                      <li
+                        key={i}
+                        className="flex gap-3 rounded-xl border border-ink-100 bg-paper-100/60 p-3.5 text-sm leading-relaxed text-ink-700"
+                      >
+                        <span className="shrink-0 grid place-items-center w-6 h-6 rounded-lg bg-accent-600 text-white text-xs font-semibold">
+                          {i + 1}
+                        </span>
+                        <span className="pt-0.5">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )
               )}
               {editing ? (
                 <div className="mt-6">
-                  <Area value={purposeClosing} onChange={(e) => set('purpose_closing', e.target.value)} minRows={3} />
+                  <Area
+                    label="Closing Statement"
+                    value={purposeClosing}
+                    onChange={(e) => set('purpose_closing', e.target.value)}
+                    minRows={3}
+                    placeholder="Write a closing statement about your team's values and commitment to patient-centered care."
+                  />
                 </div>
               ) : (
-                <p className="text-[15px] leading-relaxed text-ink-700 mt-6">{purposeClosing}</p>
+                purposeClosing && <p className="text-[15px] leading-relaxed text-ink-700 mt-6">{purposeClosing}</p>
               )}
               <div className="mt-6">
                 <EditBar editing={editing} onCancel={cancel} onSave={save} saving={saving} saveState={saveState} />
