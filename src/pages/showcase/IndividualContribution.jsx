@@ -3,13 +3,12 @@ import PageHero from '../../components/PageHero'
 import Reveal from '../../components/Reveal'
 import { LoadState } from '../../components/ui'
 import { useSupabaseTable } from '../../lib/useSupabaseTable'
+import { initials } from '../../lib/avatar'
 import { GROUP_MEMBERS, GROUP_NAME, studentFullName } from '../../data/group'
 
 /** Cards only show a name and photo — the actual contribution content (cases
  * logged plus any written reflection) lives on that student's own detail
- * page, same click-through-to-a-page pattern as Selected Case Reflections.
- * Photos come from the member_photos table, uploaded from each member's
- * own card on Studio's Individual Contribution page. */
+ * page, same click-through-to-a-page pattern as Selected Case Reflections. */
 function MemberCard({ name, photoUrl, to }) {
   return (
     <Link
@@ -21,7 +20,7 @@ function MemberCard({ name, photoUrl, to }) {
           <img src={photoUrl} alt="" className="shrink-0 w-11 h-11 rounded-full object-cover" />
         ) : (
           <div className="shrink-0 w-11 h-11 grid place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white font-display font-semibold">
-            {name?.[0]?.toUpperCase()}
+            {initials(name)}
           </div>
         )}
         <p className="font-display text-base font-semibold text-ink-900">{name}</p>
@@ -34,8 +33,8 @@ function MemberCard({ name, photoUrl, to }) {
 // not per individual_contributions row — otherwise a student who hasn't
 // submitted a reflection yet would be missing from this page entirely.
 export default function IndividualContribution() {
-  const { rows: photoRows, status, error } = useSupabaseTable('member_photos', { orderBy: 'member_name', ascending: true })
-  const photoByName = Object.fromEntries(photoRows.map((r) => [r.member_name, r.photo_url]))
+  const { rows, status, error } = useSupabaseTable('individual_contributions', { orderBy: 'student_name', ascending: true })
+  const photoByName = Object.fromEntries(rows.map((r) => [r.student_name, r.photo_url]))
 
   return (
     <div>

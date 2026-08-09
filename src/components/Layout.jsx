@@ -312,13 +312,13 @@ function MemberGate({ onSubmit }) {
 export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { member, login, logout } = useCurrentMember()
-  const { rows: photoRows } = useSupabaseTable('member_photos', { orderBy: 'member_name', ascending: true })
+  const { rows: contributionRows } = useSupabaseTable('individual_contributions', { orderBy: 'student_name', ascending: true })
 
   if (!member) {
     return <MemberGate onSubmit={login} />
   }
 
-  const photoUrl = photoRows.find((r) => r.member_name === member)?.photo_url
+  const photoUrl = contributionRows.find((r) => r.student_name === member)?.photo_url
 
   return (
     <div className="min-h-screen flex flex-col">

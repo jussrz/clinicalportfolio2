@@ -1,39 +1,37 @@
 import { useState } from 'react'
-import { Area, Button, Field, LoadState } from '../components/ui'
+import { Button, Field, LoadState } from '../components/ui'
 import PageHero from '../components/PageHero'
-import { Icon } from '../components/Icon'
+import { DepartmentReflectionCard, hasAnyReflection, hasDeptReflection, REFLECTION_PROMPTS } from '../components/DepartmentReflectionCard'
 import { useSupabaseTable } from '../lib/useSupabaseTable'
 import { useSupabaseRecord } from '../lib/useSupabaseRecord'
 import { useCurrentMember } from '../lib/useCurrentMember'
 import { useIndividualCases } from '../lib/useIndividualCases'
-import { supabase } from '../lib/supabase'
+import { initials, uploadAvatar } from '../lib/avatar'
 import { underlinedField } from '../lib/pdf'
 import { formatDateRange } from '../lib/date'
+import { supabase } from '../lib/supabase'
+import { departments } from '../data/departments'
 import { GROUP_MEMBERS, SCHOOL_NAME_SHORT, ROTATION_LABEL, studentFullName } from '../data/group'
 
-const PHOTO_BUCKET = 'member-photos'
-
-const REFLECTION_PROMPTS = [
-  ['common_cases', 'Most common cases/conditions encountered'],
-  ['skills_observed', 'Skills I was able to observe or practice'],
-  ['lesson_learned', 'One clinical lesson I learned from this rotation'],
-  ['area_to_improve', 'One area I need to improve before clerkship'],
-]
-
-function hasReflection(row) {
-  return Boolean(row && (row.year_level_section || row.common_cases || row.skills_observed || row.lesson_learned || row.area_to_improve))
-}
-
 // One-page "STUDENT REFLECTION" form per student, matching the paper
-// template this replaces: letterhead, underlined header fields, then the
-// four reflection questions in full.
-async function exportStudentReflectionPdf(row, groupInfo) {
+// template this replaces: letterhead, underlined header fields, then each
+// department's four reflection questions in full (only departments with an
+// answer are included).
+async function exportStudentReflectionPdf(surname, row, groupInfo, reflections) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
   const marginX = 54
   const maxWidth = pageWidth - marginX * 2
   let y = 56
+
+  function ensureRoom(next) {
+    if (y + next > pageHeight - 56) {
+      doc.addPage()
+      y = 56
+    }
+  }
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(13)
@@ -47,9 +45,9 @@ async function exportStudentReflectionPdf(row, groupInfo) {
   y += 30
 
   doc.setFontSize(10)
-  underlinedField(doc, 'Name of Student:', studentFullName(row.student_name), marginX, y, pageWidth - marginX - 40)
+  underlinedField(doc, 'Name of Student:', studentFullName(surname), marginX, y, pageWidth - marginX - 40)
   y += 22
-  underlinedField(doc, 'Year Level / Section:', row.year_level_section || '', marginX, y, pageWidth - marginX - 40)
+  underlinedField(doc, 'Year Level / Section:', row?.year_level_section || '', marginX, y, pageWidth - marginX - 40)
   y += 22
   underlinedField(doc, 'Group:', groupInfo.group_name || '', marginX, y, 280)
   y += 22
@@ -58,30 +56,41 @@ async function exportStudentReflectionPdf(row, groupInfo) {
   underlinedField(doc, 'Inclusive Dates:', formatDateRange(groupInfo.inclusive_date_start, groupInfo.inclusive_date_end), marginX, y, 320)
   y += 36
 
-  REFLECTION_PROMPTS.forEach(([key, label]) => {
+  const answeredDepartments = departments
+    .map((dept) => ({ dept, reflection: reflections.find((r) => r.department === dept.slug) }))
+    .filter(({ reflection }) => hasDeptReflection(reflection))
+
+  answeredDepartments.forEach(({ dept, reflection }) => {
+    ensureRoom(30)
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10.5)
-    doc.text(`${label}:`, marginX, y)
-    y += 16
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(10)
-    const lines = doc.splitTextToSize(row[key] || '—', maxWidth)
-    doc.text(lines, marginX, y)
-    y += lines.length * 14 + 24
+    doc.setFontSize(11.5)
+    doc.text(dept.name, marginX, y)
+    y += 18
+
+    REFLECTION_PROMPTS.forEach(([key, label]) => {
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(10.5)
+      const labelLines = doc.splitTextToSize(`${label}:`, maxWidth)
+      ensureRoom(labelLines.length * 14 + 14)
+      doc.text(labelLines, marginX, y)
+      y += labelLines.length * 14
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(10)
+      const lines = doc.splitTextToSize(reflection[key] || '—', maxWidth)
+      ensureRoom(lines.length * 14 + 10)
+      doc.text(lines, marginX, y)
+      y += lines.length * 14 + 14
+    })
+    y += 12
   })
 
-  doc.save(`${(row.student_name || 'student').toLowerCase()}_reflection.pdf`)
-}
-
-function ContributionAvatar({ name, photoUrl }) {
-  if (photoUrl) {
-    return <img src={photoUrl} alt="" className="shrink-0 w-11 h-11 rounded-full object-cover" />
+  if (answeredDepartments.length === 0) {
+    doc.setFont('helvetica', 'italic')
+    doc.setFontSize(10)
+    doc.text('No department reflections recorded yet.', marginX, y)
   }
-  return (
-    <div className="shrink-0 w-11 h-11 grid place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white font-display font-semibold">
-      {name?.[0]?.toUpperCase()}
-    </div>
-  )
+
+  doc.save(`${surname.toLowerCase()}_reflection.pdf`)
 }
 
 /** Cases a student contributed to aren't typed by hand — they're read live
@@ -105,111 +114,55 @@ function CasesLoggedList({ studentName }) {
   )
 }
 
-function ReflectionReadout({ row }) {
-  return (
-    <div className="space-y-3 pt-4 mt-4 border-t border-ink-100">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Student Reflection</p>
-      {row.year_level_section && (
-        <p className="text-sm text-ink-700"><span className="font-semibold">Year Level / Section:</span> {row.year_level_section}</p>
-      )}
-      {REFLECTION_PROMPTS.map(([key, label]) => row[key] && (
-        <div key={key}>
-          <p className="text-sm font-semibold text-ink-800">{label}</p>
-          <p className="text-sm text-ink-600 whitespace-pre-line mt-0.5">{row[key]}</p>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function ReflectionForm({ surname, row, groupInfo, onSave, onCancel }) {
-  const [draft, setDraft] = useState({
-    year_level_section: row?.year_level_section || '',
-    common_cases: row?.common_cases || '',
-    skills_observed: row?.skills_observed || '',
-    lesson_learned: row?.lesson_learned || '',
-    area_to_improve: row?.area_to_improve || '',
-  })
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState(null)
-
-  async function handleSave() {
-    setSaving(true)
-    setSaveError(null)
-    const { error } = await onSave(draft)
-    setSaving(false)
-    if (error) {
-      setSaveError(error.message)
-      return
-    }
-    onCancel()
-  }
-
-  return (
-    <div className="space-y-4 pt-4 mt-4 border-t border-ink-100">
-      <p className="text-sm font-semibold text-ink-900">Student Reflection</p>
-      <div className="text-sm text-ink-500 space-y-0.5">
-        <p><span className="font-semibold text-ink-700">Name of Student:</span> {studentFullName(surname)}</p>
-        <p><span className="font-semibold text-ink-700">Group:</span> {groupInfo.group_name || '—'}</p>
-        <p><span className="font-semibold text-ink-700">Rotation Block:</span> {groupInfo.rotation_block || '—'}</p>
-        <p><span className="font-semibold text-ink-700">Inclusive Dates:</span> {formatDateRange(groupInfo.inclusive_date_start, groupInfo.inclusive_date_end) || '—'}</p>
-      </div>
-      <Field label="Year Level / Section" value={draft.year_level_section} onChange={(e) => setDraft({ ...draft, year_level_section: e.target.value })} />
-      {REFLECTION_PROMPTS.map(([key, label]) => (
-        <Area
-          key={key}
-          label={label}
-          value={draft[key]}
-          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-          minRows={2}
-        />
-      ))}
-      {saveError && <p className="text-sm text-red-600">Failed to save: {saveError}</p>}
-      <div className="flex gap-2">
-        <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save Reflection'}</Button>
-        <Button variant="outline" onClick={onCancel}>Cancel</Button>
-      </div>
-    </div>
-  )
-}
-
-/** Inline file-upload editor for this card's own photo — uploads straight to
- * the member-photos storage bucket and hands the resulting public URL back
- * to the caller to persist, same shape as saving reflection text. */
-function PhotoEditor({ surname, photoUrl, onSave, onCancel }) {
-  const [file, setFile] = useState(null)
-  const [preview, setPreview] = useState(photoUrl || '')
+/** Year Level / Section doesn't vary by department, so it lives on the
+ * student's own row and saves independently of any department card. */
+function YearLevelField({ value: initialValue, onSave }) {
+  const [value, setValue] = useState(initialValue || '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
-
-  function handleFileChange(e) {
-    const picked = e.target.files?.[0]
-    if (!picked) return
-    setFile(picked)
-    setPreview(URL.createObjectURL(picked))
-  }
+  const dirty = value !== (initialValue || '')
 
   async function handleSave() {
     setSaving(true)
     setError(null)
-
-    let url = preview
-    if (file) {
-      const ext = file.name.split('.').pop()
-      const path = `${surname.toLowerCase()}-${Date.now()}.${ext}`
-      const { error: uploadError } = await supabase.storage
-        .from(PHOTO_BUCKET)
-        .upload(path, file, { upsert: true, contentType: file.type })
-      if (uploadError) {
-        setSaving(false)
-        setError(uploadError.message)
-        return
-      }
-      url = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl
-    }
-
-    const { error: saveError } = await onSave(url)
+    const { error } = await onSave(value)
     setSaving(false)
+    if (error) setError(error.message)
+  }
+
+  return (
+    <div>
+      <Field label="Year Level / Section" value={value} onChange={(e) => setValue(e.target.value)} />
+      {dirty && (
+        <div className="flex items-center gap-2 mt-2">
+          <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+          {error && <p className="text-sm text-red-600">Failed to save: {error}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Inline file-upload editor for this card's own photo — uploads via the
+ * shared avatars bucket (see src/lib/avatar.js), one file per student. */
+function PhotoEditor({ surname, onSave, onCancel }) {
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function handleFileChange(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploading(true)
+    setError(null)
+    const { url, error: uploadError } = await uploadAvatar(file, surname)
+    if (uploadError) {
+      setUploading(false)
+      setError(uploadError.message)
+      return
+    }
+    const { error: saveError } = await onSave(url)
+    setUploading(false)
     if (saveError) {
       setError(saveError.message)
       return
@@ -218,33 +171,16 @@ function PhotoEditor({ surname, photoUrl, onSave, onCancel }) {
 
   return (
     <div className="mt-4 pt-4 border-t border-ink-100 space-y-3">
-      <div className="flex items-center gap-4">
-        {preview ? (
-          <img src={preview} alt="" className="w-14 h-14 rounded-full object-cover shrink-0" />
-        ) : (
-          <div className="w-14 h-14 shrink-0 grid place-items-center rounded-full bg-ink-100 text-ink-400 text-xs text-center">
-            No photo
-          </div>
-        )}
-        <div className="flex-1 space-y-1.5">
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="block w-full text-sm text-ink-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-700 hover:file:bg-brand-100"
-          />
-          {preview && (
-            <button type="button" onClick={() => { setFile(null); setPreview('') }} className="text-xs font-medium text-red-600 hover:text-red-700">
-              Remove photo
-            </button>
-          )}
-        </div>
-      </div>
-      {error && <p className="text-sm text-red-600">Failed to save: {error}</p>}
-      <div className="flex gap-2">
-        <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save Photo'}</Button>
-        <Button variant="outline" onClick={onCancel} disabled={saving}>Cancel</Button>
-      </div>
+      <input
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        disabled={uploading}
+        className="block w-full text-sm text-ink-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-700 hover:file:bg-brand-100 disabled:opacity-50"
+      />
+      {uploading && <p className="text-xs text-ink-400">Uploading photo…</p>}
+      {error && <p className="text-sm text-red-600">Failed to upload: {error}</p>}
+      <Button variant="outline" onClick={onCancel} disabled={uploading}>Close</Button>
     </div>
   )
 }
@@ -253,15 +189,16 @@ function PhotoEditor({ surname, photoUrl, onSave, onCancel }) {
  * from day one. Only the currently signed-in member's own card (see
  * useCurrentMember, the surname gate on Studio) gets edit affordances; the
  * name itself is never editable since it's the roster, not free text. */
-function ContributionCard({ surname, row, groupInfo, photoUrl, canEdit, onSaveReflection, onSavePhoto }) {
-  const [reflecting, setReflecting] = useState(false)
+function ContributionCard({ surname, row, groupInfo, reflections, canEdit, onSaveReflection, onSaveYearLevel, onSavePhoto }) {
   const [editingPhoto, setEditingPhoto] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [openDept, setOpenDept] = useState(null)
+  const answered = hasAnyReflection(reflections)
 
   async function handleExport() {
     setExporting(true)
     try {
-      await exportStudentReflectionPdf(row, groupInfo)
+      await exportStudentReflectionPdf(surname, row, groupInfo, reflections)
     } finally {
       setExporting(false)
     }
@@ -272,40 +209,36 @@ function ContributionCard({ surname, row, groupInfo, photoUrl, canEdit, onSaveRe
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative shrink-0">
-            <ContributionAvatar name={studentFullName(surname)} photoUrl={photoUrl} />
+            {row?.photo_url ? (
+              <img src={row.photo_url} alt="" className="w-11 h-11 rounded-full object-cover" />
+            ) : (
+              <div className="w-11 h-11 grid place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white font-display font-semibold">
+                {initials(studentFullName(surname))}
+              </div>
+            )}
             {canEdit && (
               <button
                 type="button"
                 onClick={() => setEditingPhoto((v) => !v)}
-                aria-label={photoUrl ? 'Change photo' : 'Add photo'}
-                className="absolute -bottom-0.5 -right-0.5 w-5 h-5 grid place-items-center rounded-full bg-brand-600 text-white ring-2 ring-white hover:bg-brand-700 transition-colors"
+                aria-label={row?.photo_url ? 'Change photo' : 'Add photo'}
+                className="absolute -bottom-1 -right-1 w-5 h-5 grid place-items-center rounded-full bg-white border border-ink-200 text-ink-500 hover:text-brand-700 cursor-pointer shadow-sm"
               >
-                <Icon name="edit" className="w-2.5 h-2.5" />
+                +
               </button>
             )}
           </div>
-          <div className="min-w-0">
-            <p className="font-display text-[15px] font-semibold text-ink-800">{studentFullName(surname)}</p>
-          </div>
+          <p className="font-display text-[15px] font-semibold text-ink-800">{studentFullName(surname)}</p>
         </div>
-        {canEdit && (
-          <div className="flex items-center gap-1 shrink-0">
-            <button type="button" onClick={() => setReflecting((v) => !v)} className="text-xs font-medium text-brand-700 hover:text-brand-800 px-2 py-1">
-              {hasReflection(row) ? 'Edit Reflection' : 'Add Reflection'}
-            </button>
-            {hasReflection(row) && (
-              <button type="button" onClick={handleExport} disabled={exporting} className="text-xs font-medium text-brand-700 hover:text-brand-800 px-2 py-1">
-                {exporting ? 'Exporting…' : 'Export PDF'}
-              </button>
-            )}
-          </div>
+        {canEdit && answered && (
+          <button type="button" onClick={handleExport} disabled={exporting} className="text-xs font-medium text-brand-700 hover:text-brand-800 px-2 py-1 shrink-0">
+            {exporting ? 'Exporting…' : 'Export PDF'}
+          </button>
         )}
       </div>
 
       {canEdit && editingPhoto && (
         <PhotoEditor
           surname={surname}
-          photoUrl={photoUrl}
           onSave={async (url) => {
             const result = await onSavePhoto(url)
             if (!result.error) setEditingPhoto(false)
@@ -319,48 +252,100 @@ function ContributionCard({ surname, row, groupInfo, photoUrl, canEdit, onSaveRe
         <CasesLoggedList studentName={surname} />
       </div>
 
-      {reflecting ? (
-        <ReflectionForm surname={surname} row={row} groupInfo={groupInfo} onSave={onSaveReflection} onCancel={() => setReflecting(false)} />
-      ) : (
-        hasReflection(row) && <ReflectionReadout row={row} />
-      )}
+      <div className="space-y-4 pt-4 mt-4 border-t border-ink-100">
+        <p className="text-sm font-semibold text-ink-900">Student Reflection</p>
+        {canEdit && (
+          <div className="text-sm text-ink-500 space-y-0.5">
+            <p><span className="font-semibold text-ink-700">Name of Student:</span> {studentFullName(surname)}</p>
+            <p><span className="font-semibold text-ink-700">Group:</span> {groupInfo.group_name || '—'}</p>
+            <p><span className="font-semibold text-ink-700">Rotation Block:</span> {groupInfo.rotation_block || '—'}</p>
+            <p><span className="font-semibold text-ink-700">Inclusive Dates:</span> {formatDateRange(groupInfo.inclusive_date_start, groupInfo.inclusive_date_end) || '—'}</p>
+          </div>
+        )}
+        {canEdit ? (
+          <YearLevelField value={row?.year_level_section} onSave={onSaveYearLevel} />
+        ) : (
+          row?.year_level_section && (
+            <p className="text-sm text-ink-700"><span className="font-semibold">Year Level / Section:</span> {row.year_level_section}</p>
+          )
+        )}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 mb-2">Reflection by Department</p>
+          <div className="space-y-2">
+            {departments.map((dept) => (
+              <DepartmentReflectionCard
+                key={dept.slug}
+                dept={dept}
+                reflection={reflections.find((r) => r.department === dept.slug)}
+                editable={canEdit}
+                open={openDept === dept.slug}
+                onToggle={() => setOpenDept(openDept === dept.slug ? null : dept.slug)}
+                onSave={(department, patch) => onSaveReflection(department, patch)}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
 
 export default function IndividualContribution() {
-  const { rows, status, error, insert, update } = useSupabaseTable('individual_contributions', { orderBy: 'created_at', ascending: true })
-  const { rows: photoRows, insert: insertPhoto, update: updatePhoto } = useSupabaseTable('member_photos', { orderBy: 'member_name', ascending: true })
+  const { rows, status, error, update, refetch } = useSupabaseTable('individual_contributions', { orderBy: 'created_at', ascending: true })
+  const { rows: reflectionRows, refetch: refetchReflections } = useSupabaseTable('individual_contribution_reflections', { orderBy: 'department', ascending: true })
   const { record: groupInfo } = useSupabaseRecord('group_metadata', 1)
   const { member } = useCurrentMember()
   const [exporting, setExporting] = useState(false)
 
   const rowByName = Object.fromEntries(rows.map((r) => [r.student_name, r]))
-  const photoRowByName = Object.fromEntries(photoRows.map((r) => [r.member_name, r]))
-
   const ownRow = member ? rowByName[member] : undefined
+  const ownReflections = ownRow ? reflectionRows.filter((r) => r.contribution_id === ownRow.id) : []
+
+  // A student's row is created lazily on their first save (photo or
+  // reflection), not up front — everyone still shows a card from day one
+  // (see GROUP_MEMBERS.map below), it just may not have a row yet.
+  async function ensureContributionRow(surname) {
+    const existing = rowByName[surname]
+    if (existing) return { row: existing }
+    const { data, error } = await supabase.from('individual_contributions').insert({ student_name: surname }).select().single()
+    if (error) return { error }
+    await refetch()
+    return { row: data }
+  }
+
+  async function saveReflection(surname, department, patch) {
+    const { row, error } = await ensureContributionRow(surname)
+    if (error) return { error }
+    const { error: upsertError } = await supabase
+      .from('individual_contribution_reflections')
+      .upsert({ contribution_id: row.id, department, ...patch }, { onConflict: 'contribution_id,department' })
+    if (!upsertError) await refetchReflections()
+    return { error: upsertError }
+  }
+
+  async function saveYearLevel(surname, value) {
+    const { row, error } = await ensureContributionRow(surname)
+    if (error) return { error }
+    return update(row.id, { year_level_section: value })
+  }
+
+  async function savePhoto(surname, url) {
+    const { row, error } = await ensureContributionRow(surname)
+    if (error) return { error }
+    return update(row.id, { photo_url: url })
+  }
 
   // Only the currently-editing student's own row gets exported — same as
   // the per-card "Export PDF" action, just reachable from the page header
   // without hunting for your card.
   async function handleExport() {
-    if (!ownRow) return
+    if (!member) return
     setExporting(true)
     try {
-      await exportStudentReflectionPdf(ownRow, groupInfo)
+      await exportStudentReflectionPdf(member, ownRow, groupInfo, ownReflections)
     } finally {
       setExporting(false)
     }
-  }
-
-  function saveReflection(surname, patch) {
-    const existing = rowByName[surname]
-    return existing ? update(existing.id, patch) : insert({ student_name: surname, ...patch })
-  }
-
-  function savePhoto(surname, photoUrl) {
-    const existing = photoRowByName[surname]
-    return existing ? updatePhoto(existing.id, { photo_url: photoUrl }) : insertPhoto({ member_name: surname, photo_url: photoUrl })
   }
 
   return (
@@ -371,7 +356,7 @@ export default function IndividualContribution() {
         title="Individual Contribution"
         description="Although the portfolio is submitted as a group, each student's contributions are documented here. You can only edit your own card — sign in as yourself from the nav bar if this isn't showing up."
         actions={
-          <Button variant="outline" onClick={handleExport} disabled={!ownRow || exporting}>
+          <Button variant="outline" onClick={handleExport} disabled={!member || exporting}>
             {exporting ? 'Preparing PDF…' : 'Export to PDF'}
           </Button>
         }
@@ -385,9 +370,10 @@ export default function IndividualContribution() {
               surname={surname}
               row={rowByName[surname]}
               groupInfo={groupInfo}
-              photoUrl={photoRowByName[surname]?.photo_url}
+              reflections={rowByName[surname] ? reflectionRows.filter((r) => r.contribution_id === rowByName[surname].id) : []}
               canEdit={surname === member}
-              onSaveReflection={(patch) => saveReflection(surname, patch)}
+              onSaveReflection={(department, patch) => saveReflection(surname, department, patch)}
+              onSaveYearLevel={(value) => saveYearLevel(surname, value)}
               onSavePhoto={(url) => savePhoto(surname, url)}
             />
           ))}

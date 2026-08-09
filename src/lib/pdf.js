@@ -13,12 +13,14 @@ export function underlinedField(doc, label, value, x, y, lineEndX) {
   doc.line(valueX - 2, y + 3, lineEndX, y + 3)
 }
 
-// Plain black/gray palette — no brand color, matching the letterhead below.
-const INK_BODY = [51, 61, 56] // near-black but not pure black
-const RULE = [223, 232, 226]
+// Brand palette (matches src/index.css --color-brand-*), as jsPDF RGB triples.
+const BRAND_TEXT = [49, 46, 129] // brand-900
+const INK_BODY = [51, 61, 56] // ink-700-ish, near-black but not pure black
+const INK_MUTED = [148, 146, 179]
+const RULE = [224, 231, 255]
 
 const PAGE_MARGIN_X = 54
-const PAGE_BOTTOM_MARGIN = 56
+const FOOTER_Y_OFFSET = 46
 
 // The same plain, centered letterhead used by every exported document in
 // the app (Case Log Census, Selected Case Reflection): bold title, then
@@ -37,10 +39,11 @@ function drawLetterhead(doc, pageWidth, title) {
 
 /** A portrait PDF with the app's standard plain letterhead followed by a
  * list of {label, value} question/answer pairs with numbered labels and
- * hairline dividers. Used by every single-record reflection page (Rotation
- * Overview, Case Presentation, Clinical Skills, Feedback & Action Plan,
- * Group Reflections, Individual Contribution). */
-export async function exportPromptsPdf({ title, prompts, filename }) {
+ * hairline dividers, and a page-numbered footer. Used by every
+ * single-record reflection page (Rotation Overview, Case Presentation,
+ * Clinical Skills, Feedback & Action Plan, Group Reflections, Individual
+ * Contribution). */
+export async function exportPromptsPdf({ title, prompts, filename, plain = false }) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
@@ -49,8 +52,19 @@ export async function exportPromptsPdf({ title, prompts, filename }) {
   const contentIndent = 24
   let y = 128
 
+  function drawFooter(pageNum, pageCount) {
+    doc.setDrawColor(...RULE)
+    doc.setLineWidth(0.75)
+    doc.line(PAGE_MARGIN_X, pageHeight - FOOTER_Y_OFFSET, pageWidth - PAGE_MARGIN_X, pageHeight - FOOTER_Y_OFFSET)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...INK_MUTED)
+    doc.text('Clinical Rotation Portfolio', PAGE_MARGIN_X, pageHeight - FOOTER_Y_OFFSET + 14)
+    doc.text(`Page ${pageNum} of ${pageCount}`, pageWidth - PAGE_MARGIN_X, pageHeight - FOOTER_Y_OFFSET + 14, { align: 'right' })
+  }
+
   function ensureRoom(nextLineCount) {
-    if (y + nextLineCount * 13.5 > pageHeight - PAGE_BOTTOM_MARGIN) {
+    if (y + nextLineCount * 13.5 > pageHeight - FOOTER_Y_OFFSET - 12) {
       doc.addPage()
       y = 56
     }
@@ -72,7 +86,7 @@ export async function exportPromptsPdf({ title, prompts, filename }) {
     ensureRoom(labelLines.length)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(10.5)
-    doc.setTextColor(0, 0, 0)
+    doc.setTextColor(...(plain ? INK_BODY : BRAND_TEXT))
     doc.text(numLines, PAGE_MARGIN_X, y)
     doc.text(labelLines, PAGE_MARGIN_X + contentIndent, y)
     y += labelLines.length * 13.5 + 6
@@ -94,6 +108,14 @@ export async function exportPromptsPdf({ title, prompts, filename }) {
       y += 18
     }
   })
+
+  if (!plain) {
+    const pageCount = doc.internal.getNumberOfPages()
+    for (let p = 1; p <= pageCount; p++) {
+      doc.setPage(p)
+      drawFooter(p, pageCount)
+    }
+  }
 
   doc.save(filename)
 }

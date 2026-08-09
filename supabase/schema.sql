@@ -138,7 +138,14 @@ alter table case_reflections add column if not exists group_challenges text not 
 alter table case_reflections add column if not exists group_improvements text not null default '';
 
 -- ---------------------------------------------------------------------
--- individual_contributions
+-- individual_contributions — one row per roster student. The cases they
+-- contributed to aren't stored here — they're read live off case_log_entries
+-- via student_assigned (matched against this row's student_name), same
+-- single-source-of-truth pattern as case_reflections above. Reflection
+-- answers themselves live in individual_contribution_reflections below, one
+-- row per (student, department) since a student's reflection differs by
+-- rotation; year_level_section stays here since it doesn't vary by
+-- department.
 -- ---------------------------------------------------------------------
 create table if not exists individual_contributions (
   id uuid primary key default gen_random_uuid(),
@@ -146,66 +153,87 @@ create table if not exists individual_contributions (
   created_at timestamptz not null default now()
 );
 
--- The free-text summary is replaced by an auto-derived case list (read live
--- off case_log_entries, see src/lib/useIndividualCases.js) plus a structured
--- Student Reflection form backed by the columns below.
 alter table individual_contributions drop column if exists contribution_summary;
+alter table individual_contributions drop column if exists common_cases;
+alter table individual_contributions drop column if exists skills_observed;
+alter table individual_contributions drop column if exists lesson_learned;
+alter table individual_contributions drop column if exists area_to_improve;
 alter table individual_contributions add column if not exists year_level_section text not null default '';
-alter table individual_contributions add column if not exists common_cases text not null default '';
-alter table individual_contributions add column if not exists skills_observed text not null default '';
-alter table individual_contributions add column if not exists lesson_learned text not null default '';
-alter table individual_contributions add column if not exists area_to_improve text not null default '';
+alter table individual_contributions add column if not exists photo_url text;
 
 -- ---------------------------------------------------------------------
--- member_photos — keyed by member surname (matches src/data/group.js's
--- GROUP_MEMBERS roster). One row per member who has set a photo; members
--- without a row yet just show initials on the Members page. Upserted by
--- member_name, same keyed-upsert shape as department_notes below.
+-- individual_contribution_reflections — one row per (student, department):
+-- the "Student Reflection" form's four prompts, answered separately for
+-- each department a student rotates through. department is a slug matching
+-- src/data/departments.js (pediatrics, internal-medicine,
+-- obstetrics-gynecology, family-community-medicine, surgery).
 -- ---------------------------------------------------------------------
-create table if not exists member_photos (
+create table if not exists individual_contribution_reflections (
   id uuid primary key default gen_random_uuid(),
-  member_name text not null unique,
-  photo_url text not null default '',
-  updated_at timestamptz not null default now()
+  contribution_id uuid not null references individual_contributions(id) on delete cascade,
+  department text not null,
+  common_cases text not null default '',
+  skills_observed text not null default '',
+  lesson_learned text not null default '',
+  area_to_improve text not null default '',
+  updated_at timestamptz not null default now(),
+  unique (contribution_id, department)
 );
 
-drop trigger if exists trg_member_photos_updated_at on member_photos;
-create trigger trg_member_photos_updated_at
-  before update on member_photos
+drop trigger if exists trg_individual_contribution_reflections_updated_at on individual_contribution_reflections;
+create trigger trg_individual_contribution_reflections_updated_at
+  before update on individual_contribution_reflections
   for each row execute function set_updated_at();
 
 -- ---------------------------------------------------------------------
--- Storage: member-photos bucket backing the Members page's photo upload
--- (src/pages/Members.jsx uploads a file here and stores the resulting
--- public URL in member_photos.photo_url). Public bucket so <img src> can
--- read it directly; open anon write policies match the same "small trusted
--- group, no auth" posture as the table RLS policies above.
+-- avatars storage bucket — public bucket for profile photos, referenced by
+-- individual_contributions.photo_url. Public read (the portfolio is a
+-- public showcase); anon can insert/update/delete objects in this bucket so
+-- a student can upload their own photo from the client, same soft
+-- identity-label trust model as every table's RLS above (not real auth).
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public)
-values ('member-photos', 'member-photos', true)
+values ('avatars', 'avatars', true)
 on conflict (id) do nothing;
 
-drop policy if exists "member-photos anon select" on storage.objects;
-create policy "member-photos anon select" on storage.objects
-  for select using (bucket_id = 'member-photos');
+drop policy if exists "avatars public read" on storage.objects;
+create policy "avatars public read" on storage.objects for select using (bucket_id = 'avatars');
+drop policy if exists "avatars anon insert" on storage.objects;
+create policy "avatars anon insert" on storage.objects for insert with check (bucket_id = 'avatars');
+drop policy if exists "avatars anon update" on storage.objects;
+create policy "avatars anon update" on storage.objects for update using (bucket_id = 'avatars') with check (bucket_id = 'avatars');
+drop policy if exists "avatars anon delete" on storage.objects;
+create policy "avatars anon delete" on storage.objects for delete using (bucket_id = 'avatars');
 
-drop policy if exists "member-photos anon insert" on storage.objects;
-create policy "member-photos anon insert" on storage.objects
-  for insert with check (bucket_id = 'member-photos');
+-- ---------------------------------------------------------------------
+-- signed-case-logs storage bucket — public bucket for scanned copies of the
+-- faculty/preceptor-signed Case Log Census PDF (hand-signed after export,
+-- then scanned and uploaded here). No table needed — storage.objects.list()
+-- already gives filename/size/created_at, same as avatars. Public read (the
+-- portfolio is a public showcase); anon can insert/update/delete, same soft
+-- trust model as every other table/bucket above (not real auth).
+-- ---------------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('signed-case-logs', 'signed-case-logs', true)
+on conflict (id) do nothing;
 
-drop policy if exists "member-photos anon update" on storage.objects;
-create policy "member-photos anon update" on storage.objects
-  for update using (bucket_id = 'member-photos') with check (bucket_id = 'member-photos');
-
-drop policy if exists "member-photos anon delete" on storage.objects;
-create policy "member-photos anon delete" on storage.objects
-  for delete using (bucket_id = 'member-photos');
+drop policy if exists "signed-case-logs public read" on storage.objects;
+create policy "signed-case-logs public read" on storage.objects for select using (bucket_id = 'signed-case-logs');
+drop policy if exists "signed-case-logs anon insert" on storage.objects;
+create policy "signed-case-logs anon insert" on storage.objects for insert with check (bucket_id = 'signed-case-logs');
+drop policy if exists "signed-case-logs anon update" on storage.objects;
+create policy "signed-case-logs anon update" on storage.objects for update using (bucket_id = 'signed-case-logs') with check (bucket_id = 'signed-case-logs');
+drop policy if exists "signed-case-logs anon delete" on storage.objects;
+create policy "signed-case-logs anon delete" on storage.objects for delete using (bucket_id = 'signed-case-logs');
 
 -- ---------------------------------------------------------------------
 -- department_notes — keyed by department + section, one row per section.
 -- Departments: pediatrics, family-community-medicine, internal-medicine,
 -- surgery, obstetrics-gynecology (slugs match src/data/departments.js).
 -- Sections: objectives, cases, conditions, skills, learning_points, reflection
+-- Also doubles as storage for the Home page's editable copy, under the
+-- pseudo department 'home' (see src/data/homeContent.js) with sections
+-- intro_1, intro_2, purpose_items (JSON array string), purpose_closing.
 -- ---------------------------------------------------------------------
 create table if not exists department_notes (
   id uuid primary key default gen_random_uuid(),
@@ -222,81 +250,19 @@ create trigger trg_department_notes_updated_at
   for each row execute function set_updated_at();
 
 -- ---------------------------------------------------------------------
--- case_presentation — single row.
+-- case_presentation, clinical_skills, feedback_action_plan,
+-- group_reflections — formerly single shared rows, now answered
+-- separately per department and stored in department_notes instead (same
+-- table DepartmentPage.jsx's own objectives/conditions/etc. fields use),
+-- under prompt keys namespaced per page (e.g. 'case_presentation.qna_questions')
+-- so they don't collide with each other or with DepartmentPage's own
+-- section keys. Drop the old singleton tables — safe, nothing worth
+-- preserving was stored in them.
 -- ---------------------------------------------------------------------
-create table if not exists case_presentation (
-  id int primary key default 1,
-  qna_questions text not null default '',
-  strong_parts text not null default '',
-  needs_improvement text not null default '',
-  corrections_learned text not null default '',
-  next_improvements text not null default '',
-  updated_at timestamptz not null default now(),
-  constraint case_presentation_single_row check (id = 1)
-);
-insert into case_presentation (id) values (1) on conflict (id) do nothing;
-
-drop trigger if exists trg_case_presentation_updated_at on case_presentation;
-create trigger trg_case_presentation_updated_at
-  before update on case_presentation
-  for each row execute function set_updated_at();
-
--- ---------------------------------------------------------------------
--- clinical_skills — single row.
--- ---------------------------------------------------------------------
-create table if not exists clinical_skills (
-  id int primary key default 1,
-  confident_skills text not null default '',
-  skills_to_practice text not null default '',
-  improvement_plan text not null default '',
-  updated_at timestamptz not null default now(),
-  constraint clinical_skills_single_row check (id = 1)
-);
-insert into clinical_skills (id) values (1) on conflict (id) do nothing;
-
-drop trigger if exists trg_clinical_skills_updated_at on clinical_skills;
-create trigger trg_clinical_skills_updated_at
-  before update on clinical_skills
-  for each row execute function set_updated_at();
-
--- ---------------------------------------------------------------------
--- feedback_action_plan — single row.
--- ---------------------------------------------------------------------
-create table if not exists feedback_action_plan (
-  id int primary key default 1,
-  reflection text not null default '',
-  updated_at timestamptz not null default now(),
-  constraint feedback_action_plan_single_row check (id = 1)
-);
-insert into feedback_action_plan (id) values (1) on conflict (id) do nothing;
-
-drop trigger if exists trg_feedback_action_plan_updated_at on feedback_action_plan;
-create trigger trg_feedback_action_plan_updated_at
-  before update on feedback_action_plan
-  for each row execute function set_updated_at();
-
--- ---------------------------------------------------------------------
--- group_reflections — single row, one column per prompt.
--- ---------------------------------------------------------------------
-create table if not exists group_reflections (
-  id int primary key default 1,
-  meaningful_experience text not null default '',
-  patients_caregivers text not null default '',
-  healthcare_team text not null default '',
-  workflows text not null default '',
-  clinical_reasoning text not null default '',
-  challenges text not null default '',
-  task_management text not null default '',
-  improvements text not null default '',
-  updated_at timestamptz not null default now(),
-  constraint group_reflections_single_row check (id = 1)
-);
-insert into group_reflections (id) values (1) on conflict (id) do nothing;
-
-drop trigger if exists trg_group_reflections_updated_at on group_reflections;
-create trigger trg_group_reflections_updated_at
-  before update on group_reflections
-  for each row execute function set_updated_at();
+drop table if exists case_presentation cascade;
+drop table if exists clinical_skills cascade;
+drop table if exists feedback_action_plan cascade;
+drop table if exists group_reflections cascade;
 
 -- ---------------------------------------------------------------------
 -- rotation_overview — single row. Objectives/schedule/topics/goals set by
@@ -336,9 +302,8 @@ declare
 begin
   foreach t in array array[
     'group_metadata', 'case_log_entries', 'case_reflections',
-    'individual_contributions', 'member_photos', 'department_notes',
-    'case_presentation', 'clinical_skills', 'feedback_action_plan',
-    'group_reflections', 'rotation_overview'
+    'individual_contributions', 'individual_contribution_reflections',
+    'department_notes', 'rotation_overview'
   ]
   loop
     execute format('alter table %I enable row level security', t);
@@ -362,7 +327,7 @@ end $$;
 alter table case_log_entries replica identity full;
 alter table case_reflections replica identity full;
 alter table individual_contributions replica identity full;
-alter table member_photos replica identity full;
+alter table individual_contribution_reflections replica identity full;
 alter table department_notes replica identity full;
 alter table group_metadata replica identity full;
 
@@ -375,7 +340,8 @@ declare
 begin
   foreach t in array array[
     'case_log_entries', 'case_reflections', 'individual_contributions',
-    'member_photos', 'department_notes', 'group_metadata'
+    'individual_contribution_reflections',
+    'department_notes', 'group_metadata'
   ]
   loop
     if not exists (
