@@ -1,15 +1,19 @@
 // Hero photos are free-to-use Unsplash License images (no attribution
 // required), fetched at a fixed crop/width so every department banner
-// loads a similarly sized asset.
+// loads a similarly sized asset. Chosen to avoid showing faces (patient
+// privacy) and to stay clinically generic — no signage, branding, or
+// architecture that reads as a specific country's healthcare system.
 const unsplash = (photoId) => `https://images.unsplash.com/${photoId}?fm=jpg&q=70&w=1600&auto=format&fit=crop`
 
-// Home hero mosaic — three photos from the same shoot (National Cancer
-// Institute's "Medical consultation" series) so the collage on the showcase
-// Home page reads as one cohesive scene rather than stock images.
+// Home hero mosaic — three faceless clinical shots (empty patient room, a
+// surgeon mid-procedure, a hands-only injection) chosen for the same reasons
+// as the department images above; not from a single shoot, but consistent
+// in tone (cool clinical light, no visible faces) so the collage still
+// reads as one scene.
 export const HOME_HERO_GALLERY = [
-  unsplash('photo-1631217868204-db1ed6bdd224'),
-  unsplash('photo-1631217868264-e5b90bb7e133'),
-  unsplash('photo-1631217873436-b0fa88e71f0a'),
+  unsplash('photo-1519494080410-f9aa76cb4283'),
+  unsplash('photo-1550831107-1553da8c8464'),
+  unsplash('photo-1584515979956-d9f6e5d09982'),
 ]
 
 // Studio's Home page passes a single image rather than the showcase's
@@ -18,19 +22,11 @@ export const HOME_HERO_IMAGE = HOME_HERO_GALLERY[0]
 
 export const departments = [
   {
-    slug: 'pediatrics',
-    name: 'Pediatrics',
-    short: 'Peds',
-    blurb: 'Well-child care, common pediatric illnesses, growth & development.',
-    image: unsplash('photo-1758691463080-30a990ef61bb'),
-    logDepartment: 'Pediatrics',
-  },
-  {
     slug: 'internal-medicine',
     name: 'Internal Medicine',
     short: 'IM',
     blurb: 'Adult medicine, chronic disease management, ward-based care.',
-    image: unsplash('photo-1631558556874-1d127211f574'),
+    image: unsplash('photo-1584982751601-97dcc096659c'),
     logDepartment: 'Internal Medicine',
   },
   {
@@ -38,7 +34,7 @@ export const departments = [
     name: 'Obstetrics and Gynecology',
     short: 'OB-Gyne',
     blurb: 'Antenatal care, labor and delivery, gynecologic conditions.',
-    image: unsplash('photo-1632053651899-3389100579fb'),
+    image: unsplash('photo-1512678080530-7760d81faba6'),
     logDepartment: 'OB-GYNE',
   },
   {
@@ -46,7 +42,7 @@ export const departments = [
     name: 'Family and Community Medicine',
     short: 'FCM',
     blurb: 'Primary care, community health, continuity of care across the lifespan.',
-    image: unsplash('photo-1631217873430-6eabf5ee1b0e'),
+    image: unsplash('photo-1584515933487-779824d29309'),
     logDepartment: 'Family & Community Medicine',
   },
   {
@@ -54,8 +50,17 @@ export const departments = [
     name: 'Surgery',
     short: 'Surgery',
     blurb: 'Pre-, intra-, and post-operative care; surgical decision-making.',
-    image: unsplash('photo-1579684453423-f84349ef60b0'),
+    image: unsplash('photo-1516549655169-df83a0774514'),
     logDepartment: 'Surgery',
+  },
+  {
+    slug: 'pediatrics',
+    name: 'Pediatrics',
+    short: 'Peds',
+    // Wikimedia Commons, CC BY 2.0 — https://commons.wikimedia.org/wiki/File:Pediatric_check-up_with_a_doctor_examining_a_child%27s_abdomen_during_a_clinic_visit.jpg
+    blurb: 'Well-child care, common pediatric illnesses, growth & development.',
+    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Pediatric_check-up_with_a_doctor_examining_a_child%27s_abdomen_during_a_clinic_visit.jpg/1920px-Pediatric_check-up_with_a_doctor_examining_a_child%27s_abdomen_during_a_clinic_visit.jpg",
+    logDepartment: 'Pediatrics',
   },
 ]
 

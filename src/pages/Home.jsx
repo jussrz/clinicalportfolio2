@@ -67,8 +67,8 @@ export default function Home() {
             <Section variant="showcase" title="About This Portfolio" className="space-y-4">
               {editing ? (
                 <div className="space-y-4">
-                  <Area value={intro1} onChange={(e) => set('intro_1', e.target.value)} minRows={4} />
-                  <Area value={intro2} onChange={(e) => set('intro_2', e.target.value)} minRows={4} />
+                  <Area label="Intro paragraph 1" value={intro1} onChange={(e) => set('intro_1', e.target.value)} minRows={4} />
+                  <Area label="Intro paragraph 2" value={intro2} onChange={(e) => set('intro_2', e.target.value)} minRows={4} />
                 </div>
               ) : (
                 <>

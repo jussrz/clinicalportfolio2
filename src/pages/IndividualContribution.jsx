@@ -145,9 +145,11 @@ function YearLevelField({ value: initialValue, onSave }) {
 
 /** Inline file-upload editor for this card's own photo — uploads via the
  * shared avatars bucket (see src/lib/avatar.js), one file per student. */
-function PhotoEditor({ surname, onSave, onCancel }) {
+function PhotoEditor({ surname, hasPhoto, onSave, onRemove, onCancel }) {
   const [uploading, setUploading] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const [error, setError] = useState(null)
+  const busy = uploading || removing
 
   async function handleFileChange(e) {
     const file = e.target.files?.[0]
@@ -169,18 +171,34 @@ function PhotoEditor({ surname, onSave, onCancel }) {
     }
   }
 
+  async function handleRemove() {
+    setRemoving(true)
+    setError(null)
+    const { error: removeError } = await onRemove()
+    setRemoving(false)
+    if (removeError) {
+      setError(removeError.message)
+    }
+  }
+
   return (
     <div className="mt-4 pt-4 border-t border-ink-100 space-y-3">
       <input
         type="file"
         accept="image/*"
         onChange={handleFileChange}
-        disabled={uploading}
+        disabled={busy}
         className="block w-full text-sm text-ink-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-700 hover:file:bg-brand-100 disabled:opacity-50"
       />
       {uploading && <p className="text-xs text-ink-400">Uploading photo…</p>}
-      {error && <p className="text-sm text-red-600">Failed to upload: {error}</p>}
-      <Button variant="outline" onClick={onCancel} disabled={uploading}>Close</Button>
+      {removing && <p className="text-xs text-ink-400">Removing photo…</p>}
+      {error && <p className="text-sm text-red-600">Failed: {error}</p>}
+      <div className="flex gap-2">
+        <Button variant="outline" onClick={onCancel} disabled={busy}>Close</Button>
+        {hasPhoto && (
+          <Button variant="outline" onClick={handleRemove} disabled={busy}>Remove photo</Button>
+        )}
+      </div>
     </div>
   )
 }
@@ -189,7 +207,7 @@ function PhotoEditor({ surname, onSave, onCancel }) {
  * from day one. Only the currently signed-in member's own card (see
  * useCurrentMember, the surname gate on Studio) gets edit affordances; the
  * name itself is never editable since it's the roster, not free text. */
-function ContributionCard({ surname, row, groupInfo, reflections, canEdit, onSaveReflection, onSaveYearLevel, onSavePhoto }) {
+function ContributionCard({ surname, row, groupInfo, reflections, canEdit, onSaveReflection, onSaveYearLevel, onSavePhoto, onRemovePhoto }) {
   const [editingPhoto, setEditingPhoto] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [openDept, setOpenDept] = useState(null)
@@ -239,8 +257,14 @@ function ContributionCard({ surname, row, groupInfo, reflections, canEdit, onSav
       {canEdit && editingPhoto && (
         <PhotoEditor
           surname={surname}
+          hasPhoto={!!row?.photo_url}
           onSave={async (url) => {
             const result = await onSavePhoto(url)
+            if (!result.error) setEditingPhoto(false)
+            return result
+          }}
+          onRemove={async () => {
+            const result = await onRemovePhoto()
             if (!result.error) setEditingPhoto(false)
             return result
           }}
@@ -335,6 +359,12 @@ export default function IndividualContribution() {
     return update(row.id, { photo_url: url })
   }
 
+  async function removePhoto(surname) {
+    const { row, error } = await ensureContributionRow(surname)
+    if (error) return { error }
+    return update(row.id, { photo_url: null })
+  }
+
   // Only the currently-editing student's own row gets exported — same as
   // the per-card "Export PDF" action, just reachable from the page header
   // without hunting for your card.
@@ -375,6 +405,7 @@ export default function IndividualContribution() {
               onSaveReflection={(department, patch) => saveReflection(surname, department, patch)}
               onSaveYearLevel={(value) => saveYearLevel(surname, value)}
               onSavePhoto={(url) => savePhoto(surname, url)}
+              onRemovePhoto={() => removePhoto(surname)}
             />
           ))}
         </div>

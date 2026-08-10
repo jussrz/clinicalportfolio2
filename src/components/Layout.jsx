@@ -284,7 +284,7 @@ function MemberGate({ onSubmit }) {
               setValue(e.target.value)
               setError('')
             }}
-            placeholder="e.g. Suarez"
+            placeholder=""
             className="field-input"
           />
           {error && <p className="text-xs text-red-600">{error}</p>}
