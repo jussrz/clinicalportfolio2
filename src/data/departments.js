@@ -6,13 +6,13 @@
 const unsplash = (photoId) => `https://images.unsplash.com/${photoId}?fm=jpg&q=70&w=1600&auto=format&fit=crop`
 
 // Home hero mosaic — three faceless clinical shots (empty patient room, a
-// surgeon mid-procedure, a hands-only injection) chosen for the same reasons
-// as the department images above; not from a single shoot, but consistent
-// in tone (cool clinical light, no visible faces) so the collage still
-// reads as one scene.
+// hands-only phone check, a hands-only injection) chosen for the same
+// reasons as the department images above; not from a single shoot, but
+// consistent in tone (cool clinical light, no visible faces) so the collage
+// still reads as one scene.
 export const HOME_HERO_GALLERY = [
   unsplash('photo-1519494080410-f9aa76cb4283'),
-  unsplash('photo-1550831107-1553da8c8464'),
+  unsplash('photo-1576091160399-112ba8d25d1d'),
   unsplash('photo-1584515979956-d9f6e5d09982'),
 ]
 
