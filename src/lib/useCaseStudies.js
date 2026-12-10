@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
 import { useSupabaseTable } from './useSupabaseTable'
+import { useCaseLogEntries } from './useCaseLogEntries'
 
 /** Joins case_reflections with their linked case_log_entries — the same
  * join CaseReflections.jsx performs for the Studio, reused here so the
  * public Case Studies gallery/detail pages and Home's "Featured Case
  * Studies" all read from one place. Most recent reflection first. */
 export function useCaseStudies() {
-  const { rows: caseLogRows, status: caseLogStatus, error: caseLogError } = useSupabaseTable('case_log_entries', {
+  const { rows: caseLogRows, status: caseLogStatus, error: caseLogError } = useCaseLogEntries({
     orderBy: 'date_seen',
     ascending: false,
   })

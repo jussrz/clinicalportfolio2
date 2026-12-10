@@ -7,7 +7,7 @@ anyone with the deployed URL sees the same real data, including faculty.
 
 ## How the data works
 
-There's no local-only storage for real content. Two small hooks cover every page:
+There's no local-only storage for real content. Shared hooks cover every page:
 
 - **`useSupabaseRecord(table, id)`** (`src/lib/useSupabaseRecord.js`) — for
   single-row "settings" tables (`group_metadata`, `case_presentation`,
@@ -16,9 +16,12 @@ There's no local-only storage for real content. Two small hooks cover every page
   UPDATEs from other clients, and exposes a `saveState` (`idle` / `saving` /
   `saved` / `error`) shown inline via `<SaveStatus>`.
 - **`useSupabaseTable(table)`** (`src/lib/useSupabaseTable.js`) — for list
-  tables (`case_log_entries`, `case_reflections`, `individual_contributions`).
-  Fetches all rows, subscribes to realtime `*` changes, and exposes
-  `insert` / `update` / `remove`, each refetching on success.
+  tables (`case_reflections`, `individual_contributions`). Fetches all rows,
+  subscribes to realtime `*` changes, and exposes `insert` / `update` /
+  `remove`, each refetching on success.
+- **`useCaseLogEntries()`** (`src/lib/useCaseLogEntries.js`) — loads census
+  entries together with their student assignments and saves a case plus its
+  per-student roles atomically through the database function.
 - **`useDepartmentNotes(slug, sections)`** (`src/lib/useDepartmentNotes.js`) —
   a variant of the record hook for `department_notes`, which is keyed by
   `(department, section)` instead of a single `id`, so it upserts rather than
@@ -30,10 +33,13 @@ instead of silently blank pages.
 
 ## Database schema
 
-All tables, RLS policies, and the realtime publication are defined in
-[`supabase/schema.sql`](supabase/schema.sql) — run it once in the Supabase
-SQL Editor. It's written to be safe to re-run (`create table if not exists`,
-`drop policy if exists` before each `create policy`, etc.).
+All tables, RLS policies, and the realtime publication for new installations
+are defined in [`supabase/schema.sql`](supabase/schema.sql) — run it in the
+Supabase SQL Editor when setting up a new project. For an existing project,
+apply the relevant versioned migration in `supabase/migrations/` instead of
+rerunning the full schema, which also removes deprecated tables and columns.
+The case-log student migration backfills existing single-student assignments
+while keeping the legacy columns for compatibility.
 
 There's no login: RLS grants open read/write to the `anon` role on every
 table, since this is a small trusted group. `case_reflections.reflection_no`
@@ -44,7 +50,7 @@ on the same number.
 ## One-time Supabase setup
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. Open the SQL Editor and run everything in [`supabase/schema.sql`](supabase/schema.sql).
+2. For a new project, open the SQL Editor and run everything in [`supabase/schema.sql`](supabase/schema.sql). For an existing project, run the applicable file from `supabase/migrations/` instead.
 3. Project Settings → API Keys → copy the **Project URL** and the **publishable key** (starts `sb_publishable_...`; do *not* use the secret or service_role keys here — those bypass Row Level Security and must never ship in this frontend).
 4. Copy `.env.example` to `.env.local` and fill in those two values.
 

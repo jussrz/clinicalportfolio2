@@ -3,7 +3,8 @@ import { Button, LoadState, Notice, Section, Table } from '../components/ui'
 import PageHero from '../components/PageHero'
 import CaseReflectionCard from '../components/CaseReflectionCard'
 import { useSupabaseTable } from '../lib/useSupabaseTable'
-import { roleLabel } from '../lib/caseLog'
+import { useCaseLogEntries } from '../lib/useCaseLogEntries'
+import { assignedStudentsLabel, roleLabel } from '../lib/caseLog'
 
 function SelectCaseRow({ entry, index, onSelect }) {
   const [saving, setSaving] = useState(false)
@@ -28,7 +29,7 @@ function SelectCaseRow({ entry, index, onSelect }) {
       <td>{entry.chief_complaint || '—'}</td>
       <td>{entry.working_diagnosis || '—'}</td>
       <td>{roleLabel(entry) || '—'}</td>
-      <td>{entry.student_assigned || '—'}</td>
+      <td>{assignedStudentsLabel(entry) || '—'}</td>
       <td>
         <Button variant="outline" onClick={handleSelect} disabled={saving}>
           {saving ? 'Selecting…' : 'Select'}
@@ -40,7 +41,7 @@ function SelectCaseRow({ entry, index, onSelect }) {
 }
 
 export default function CaseReflections() {
-  const { rows: caseLogRows, status: caseLogStatus, error: caseLogError } = useSupabaseTable('case_log_entries', { orderBy: 'date_seen', ascending: false })
+  const { rows: caseLogRows, status: caseLogStatus, error: caseLogError } = useCaseLogEntries({ orderBy: 'date_seen', ascending: false })
   const { rows: reflections, status, error, update, remove, insert } = useSupabaseTable('case_reflections', { orderBy: 'reflection_no', ascending: true })
   const [justSelectedEntryId, setJustSelectedEntryId] = useState(null)
 

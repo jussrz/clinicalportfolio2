@@ -94,7 +94,7 @@ async function exportStudentReflectionPdf(surname, row, groupInfo, reflections) 
 }
 
 /** Cases a student contributed to aren't typed by hand — they're read live
- * off the Group Case Log Census via student_assigned, keyed by the same
+ * off the Group Case Log Census via its student assignments, keyed by the same
  * roster dropdown value as this card's surname. */
 function CasesLoggedList({ studentName }) {
   const { cases } = useIndividualCases(studentName)

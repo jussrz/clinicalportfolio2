@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Area, Button, IconTrash, ListField } from './ui'
 import { ReflectionReadout } from './ReflectionReadout'
 import { underlinedField } from '../lib/pdf'
-import { roleLabel } from '../lib/caseLog'
+import { assignedStudentsLabel, roleLabel } from '../lib/caseLog'
 import { SCHOOL_NAME_SHORT, ROTATION_LABEL } from '../data/group'
 
 const emptyContent = {
@@ -153,7 +153,7 @@ export async function exportReflectionPdf(reflection, caseEntry) {
   y += 20
   underlinedField(doc, 'Age/Sex:', caseEntry?.age_sex, marginX, y, lineEndX)
   y += 20
-  underlinedField(doc, 'Student/s Involved:', caseEntry?.student_assigned, marginX, y, lineEndX)
+  underlinedField(doc, 'Student/s Involved:', caseEntry ? assignedStudentsLabel(caseEntry) : '', marginX, y, lineEndX)
   y += 20
   underlinedField(doc, 'Student Role/s:', caseEntry ? roleLabel(caseEntry) : '', marginX, y, lineEndX)
   y += 32
@@ -191,7 +191,7 @@ function LockedStrip({ caseEntry }) {
     ['Clinical Area', caseEntry?.clinical_area],
     ['Patient Code', caseEntry?.patient_code],
     ['Age/Sex', caseEntry?.age_sex],
-    ['Student/s Involved', caseEntry?.student_assigned],
+    ['Student/s Involved', caseEntry ? assignedStudentsLabel(caseEntry) : ''],
     ['Student Role/s', caseEntry ? roleLabel(caseEntry) : ''],
   ].filter(([, value]) => value)
 

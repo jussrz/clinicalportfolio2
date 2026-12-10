@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Section, Table, Modal } from './ui'
-import { roleLabel } from '../lib/caseLog'
-import { studentFullName } from '../data/group'
+import { assignedStudentsLabel, roleLabel } from '../lib/caseLog'
 
 const shortFields = [
   { key: 'date_seen', label: 'Date Seen' },
@@ -10,7 +9,7 @@ const shortFields = [
   { key: 'clinical_area', label: 'Clinical Area' },
   { key: 'patient_code', label: 'Patient Code' },
   { key: 'age_sex', label: 'Age / Sex' },
-  { key: 'student_assigned', label: 'Student Assigned', format: (v) => (v ? studentFullName(v) : v) },
+  { key: 'student_assignments', label: 'Student Assigned', format: (_, row) => assignedStudentsLabel(row) },
 ]
 
 const longFields = [
@@ -87,7 +86,7 @@ export default function CaseLogTable({ rows, title, selectionMap }) {
                   <td>{row.chief_complaint || '—'}</td>
                   <td>{row.working_diagnosis || '—'}</td>
                   <td>{roleLabel(row) || '—'}</td>
-                  <td>{row.student_assigned ? studentFullName(row.student_assigned) : '—'}</td>
+                  <td>{assignedStudentsLabel(row) || '—'}</td>
                   {selectionMap && (
                     <td className="whitespace-nowrap">
                       {reflectionId ? (
@@ -113,7 +112,7 @@ export default function CaseLogTable({ rows, title, selectionMap }) {
           <div className="space-y-6">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-5">
               {shortFields.map(({ key, label, format }) => (
-                <DetailItem key={key} label={label} value={format ? format(detailRow[key]) : detailRow[key]} />
+                <DetailItem key={key} label={label} value={format ? format(detailRow[key], detailRow) : detailRow[key]} />
               ))}
             </div>
             <div className="space-y-4 pt-5 border-t border-ink-100">

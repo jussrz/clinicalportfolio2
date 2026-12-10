@@ -2,10 +2,10 @@ import PageHero from '../../components/PageHero'
 import CaseLogTable from '../../components/CaseLogTable'
 import SignedCopiesSection from '../../components/SignedCopiesSection'
 import { LoadState } from '../../components/ui'
-import { useSupabaseTable } from '../../lib/useSupabaseTable'
+import { useCaseLogEntries } from '../../lib/useCaseLogEntries'
 
 export default function CaseLogCensus() {
-  const { rows: caseLog, status, error } = useSupabaseTable('case_log_entries', { orderBy: 'created_at', ascending: true })
+  const { rows: caseLog, status, error } = useCaseLogEntries({ orderBy: 'created_at', ascending: true })
 
   return (
     <div className="space-y-6">

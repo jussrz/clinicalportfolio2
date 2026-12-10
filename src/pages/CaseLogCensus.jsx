@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Section, Notice, Field, FieldRow, SelectField, Button, IconClose, IconPlus, LoadState, Modal, SaveStatus, Table, Th } from '../components/ui'
 import PageHero from '../components/PageHero'
 import BarBreakdown from '../components/BarBreakdown'
 import SignedCopiesSection from '../components/SignedCopiesSection'
 import { useSupabaseRecord } from '../lib/useSupabaseRecord'
-import { useSupabaseTable } from '../lib/useSupabaseTable'
+import { useCaseLogEntries } from '../lib/useCaseLogEntries'
 import { useCaseStats } from '../lib/useCaseStats'
 import { DEPARTMENT_OPTIONS, CLINICAL_AREA_OPTIONS } from '../data/options'
 import { SCHOOL_NAME_SHORT, ROTATION_LABEL, GROUP_MEMBERS, studentFullName } from '../data/group'
 import { formatDateRange } from '../lib/date'
 import { underlinedField } from '../lib/pdf'
-import { roleLabel } from '../lib/caseLog'
+import { assignedStudentsLabel, roleLabel } from '../lib/caseLog'
 
 const STUDENT_ROLE_OPTIONS = ['Observed only', 'Assisted in ___', 'Performed Hx taking', 'Performed PE']
 
@@ -22,9 +22,7 @@ const emptyEntry = {
   age_sex: '',
   chief_complaint: '',
   working_diagnosis: '',
-  student_role: '',
-  student_role_detail: '',
-  student_assigned: '',
+  student_assignments: [],
 }
 
 // Postgres' `date` column rejects an empty string (only null or a real
@@ -34,16 +32,107 @@ function normalizeEntry(entry) {
   return { ...entry, date_seen: entry.date_seen || null }
 }
 
-// All fields are required before a case entry can be added — student_role_detail
-// is the one exception, only required when Student Role is 'Assisted in ___'.
+// All fields are required before a case entry can be added. Each assigned
+// student needs a role, and assisted roles need a short description.
 const REQUIRED_ENTRY_FIELDS = [
   'date_seen', 'department', 'clinical_area', 'patient_code', 'age_sex',
-  'chief_complaint', 'working_diagnosis', 'student_role', 'student_assigned',
+  'chief_complaint', 'working_diagnosis',
 ]
 function isEntryComplete(entry) {
   if (!REQUIRED_ENTRY_FIELDS.every((key) => String(entry[key] ?? '').trim())) return false
-  if (entry.student_role === 'Assisted in ___' && !String(entry.student_role_detail ?? '').trim()) return false
-  return true
+  if (!entry.student_assignments.length) return false
+  return entry.student_assignments.every((assignment) =>
+    assignment.student_role &&
+    (assignment.student_role !== 'Assisted in ___' || String(assignment.student_role_detail ?? '').trim())
+  )
+}
+
+function StudentAssignedField({ assignments, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const dropdownRef = useRef(null)
+  const selected = new Set(assignments.map((assignment) => assignment.student_name))
+  const filteredMembers = GROUP_MEMBERS.filter((member) =>
+    studentFullName(member).toLowerCase().includes(search.trim().toLowerCase())
+  )
+
+  useEffect(() => {
+    function closeOnOutsideClick(event) {
+      if (!dropdownRef.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    return () => document.removeEventListener('mousedown', closeOnOutsideClick)
+  }, [])
+
+  function toggleStudent(member) {
+    if (selected.has(member)) {
+      onChange(assignments.filter((assignment) => assignment.student_name !== member))
+    } else {
+      onChange([...assignments, { student_name: member, student_role: '', student_role_detail: '' }])
+    }
+  }
+
+  return (
+    <div ref={dropdownRef} className="relative">
+      <span className="field-label">Student Assigned</span>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="field-select flex items-center justify-between gap-2 text-left"
+      >
+        <span className={assignments.length ? 'text-ink-800' : 'text-ink-400'}>
+          {assignments.length ? `${assignments.length} student${assignments.length === 1 ? '' : 's'} selected` : 'Select students'}
+        </span>
+        <span aria-hidden="true" className="text-ink-400">⌄</span>
+      </button>
+      {open && (
+        <div className="absolute z-20 mt-1 w-full rounded-xl border border-ink-200 bg-white p-2 shadow-xl">
+          <input
+            type="search"
+            aria-label="Search students"
+            placeholder="Search students..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="field-input"
+            autoComplete="off"
+          />
+          <div className="mt-2 max-h-52 overflow-y-auto">
+            {filteredMembers.length ? filteredMembers.map((member) => (
+              <label key={member} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-ink-700 hover:bg-brand-50">
+                <input
+                  type="checkbox"
+                  checked={selected.has(member)}
+                  onChange={() => toggleStudent(member)}
+                  className="h-4 w-4 accent-brand-600"
+                />
+                <span>{studentFullName(member)}</span>
+              </label>
+            )) : (
+              <p className="px-2 py-3 text-sm text-ink-400">No students found.</p>
+            )}
+          </div>
+        </div>
+      )}
+      {assignments.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2" aria-label={`${assignments.length} selected students`}>
+          {assignments.map(({ student_name }) => (
+            <span key={student_name} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700">
+              {studentFullName(student_name)}
+              <button
+                type="button"
+                onClick={() => onChange(assignments.filter((assignment) => assignment.student_name !== student_name))}
+                aria-label={`Remove ${studentFullName(student_name)}`}
+                className="grid h-4 w-4 place-items-center rounded-full text-brand-600 hover:bg-brand-100"
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function CaseLogFields({ values, onChange }) {
@@ -66,29 +155,51 @@ function CaseLogFields({ values, onChange }) {
       <FieldRow cols={3}>
         <Field label="Patient Code" placeholder="e.g., Pt-001, no real identifiers" value={values.patient_code} onChange={(e) => set('patient_code', e.target.value)} />
         <Field label="Age/Sex" placeholder="e.g., 45/M" value={values.age_sex} onChange={(e) => set('age_sex', e.target.value)} />
-        <SelectField label="Student Assigned" value={values.student_assigned} onChange={(e) => set('student_assigned', e.target.value)}>
-          <option value="" disabled>Select student</option>
-          {GROUP_MEMBERS.map((m) => <option key={m} value={m}>{studentFullName(m)}</option>)}
-        </SelectField>
+        <StudentAssignedField
+          assignments={values.student_assignments}
+          onChange={(assignments) => set('student_assignments', assignments)}
+        />
       </FieldRow>
       <FieldRow>
         <Field label="Chief Complaint / Reason for Consult" value={values.chief_complaint} onChange={(e) => set('chief_complaint', e.target.value)} />
         <Field label="Working Diagnosis" value={values.working_diagnosis} onChange={(e) => set('working_diagnosis', e.target.value)} />
       </FieldRow>
-      <FieldRow>
-        <SelectField label="Student Role" value={values.student_role} onChange={(e) => set('student_role', e.target.value)}>
-          <option value="" disabled>Select role</option>
-          {STUDENT_ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-        </SelectField>
-        {values.student_role === 'Assisted in ___' && (
-          <Field
-            label="Specify what was assisted"
-            placeholder="e.g., wound dressing"
-            value={values.student_role_detail}
-            onChange={(e) => set('student_role_detail', e.target.value)}
-          />
-        )}
-      </FieldRow>
+      {values.student_assignments.length > 0 && (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold text-ink-900">Student Role by Student</p>
+          {values.student_assignments.map((assignment, index) => (
+            <div key={assignment.student_name} className="rounded-xl border border-ink-200/70 p-3">
+              <p className="mb-3 text-sm font-medium text-ink-700">{studentFullName(assignment.student_name)}</p>
+              <FieldRow>
+                <SelectField
+                  label="Student Role"
+                  value={assignment.student_role}
+                  onChange={(event) => {
+                    const next = [...values.student_assignments]
+                    next[index] = { ...assignment, student_role: event.target.value, student_role_detail: '' }
+                    set('student_assignments', next)
+                  }}
+                >
+                  <option value="" disabled>Select role</option>
+                  {STUDENT_ROLE_OPTIONS.map((role) => <option key={role} value={role}>{role}</option>)}
+                </SelectField>
+                {assignment.student_role === 'Assisted in ___' && (
+                  <Field
+                    label="Specify what was assisted"
+                    placeholder="e.g., wound dressing"
+                    value={assignment.student_role_detail}
+                    onChange={(event) => {
+                      const next = [...values.student_assignments]
+                      next[index] = { ...assignment, student_role_detail: event.target.value }
+                      set('student_assignments', next)
+                    }}
+                  />
+                )}
+              </FieldRow>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -134,7 +245,7 @@ async function exportPdf(rows, record) {
       row.chief_complaint || '',
       row.working_diagnosis || '',
       roleLabel(row),
-      row.student_assigned ? studentFullName(row.student_assigned) : '',
+      assignedStudentsLabel(row),
     ]),
     styles: { fontSize: 8, cellPadding: 4, lineColor: [0, 0, 0], lineWidth: 0.5, textColor: [0, 0, 0] },
     headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: 'bold', halign: 'center' },
@@ -160,8 +271,8 @@ function CaseLogRow({ row, index, onSelect }) {
       <td className="truncate">{row.age_sex || '—'}</td>
       <td className="truncate" title={row.chief_complaint}>{row.chief_complaint || '—'}</td>
       <td className="truncate" title={row.working_diagnosis}>{row.working_diagnosis || '—'}</td>
-      <td className="truncate">{roleLabel(row) || '—'}</td>
-      <td className="truncate" title={row.student_assigned ? studentFullName(row.student_assigned) : ''}>{row.student_assigned ? studentFullName(row.student_assigned) : '—'}</td>
+      <td className="truncate" title={roleLabel(row)}>{roleLabel(row) || '—'}</td>
+      <td className="truncate" title={assignedStudentsLabel(row)}>{assignedStudentsLabel(row) || '—'}</td>
     </tr>
   )
 }
@@ -179,7 +290,7 @@ function DetailField({ label, value }) {
  * row. Edit swaps the same modal's body into the CaseLogFields form in
  * place (Save/Cancel) rather than opening a second modal. "Export to PDF"
  * is the page's existing whole-census export, unchanged. */
-function CaseLogDetailModal({ entry, onSave, onDelete, onClose, onExport, exporting }) {
+function CaseLogDetailModal({ entry, onSave, onDelete, onClose }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(entry ?? emptyEntry)
   const [saving, setSaving] = useState(false)
@@ -229,7 +340,7 @@ function CaseLogDetailModal({ entry, onSave, onDelete, onClose, onExport, export
               <DetailField label="Clinical Area" value={entry.clinical_area} />
               <DetailField label="Patient Code" value={entry.patient_code} />
               <DetailField label="Age/Sex" value={entry.age_sex} />
-              <DetailField label="Student Assigned" value={entry.student_assigned ? studentFullName(entry.student_assigned) : ''} />
+              <DetailField label="Student Assigned" value={assignedStudentsLabel(entry)} />
               <DetailField label="Student Role" value={roleLabel(entry)} />
             </div>
             <DetailField label="Chief Complaint / Reason for Consult" value={entry.chief_complaint} />
@@ -247,7 +358,7 @@ function CaseLogDetailModal({ entry, onSave, onDelete, onClose, onExport, export
 
 export default function CaseLogCensus() {
   const { record, status: metaStatus, saveState, setField } = useSupabaseRecord('group_metadata', 1)
-  const { rows, status, error, insert, update, remove } = useSupabaseTable('case_log_entries', { orderBy: 'created_at', ascending: true })
+  const { rows, status, error, insert, update, remove } = useCaseLogEntries({ orderBy: 'created_at', ascending: true })
   const stats = useCaseStats()
   const [addOpen, setAddOpen] = useState(false)
   const [newEntry, setNewEntry] = useState(emptyEntry)
@@ -452,8 +563,6 @@ export default function CaseLogCensus() {
         onSave={handleUpdateSelected}
         onDelete={handleDeleteSelected}
         onClose={() => setSelectedRowId(null)}
-        onExport={handleExportPdf}
-        exporting={exporting}
       />
     </div>
   )
